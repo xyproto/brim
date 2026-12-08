@@ -431,7 +431,7 @@ redo:
 #ifdef _WIN32
             "VirtualProtect failed");
 #else
-            "mprotect failed (did you mean to configure --with-selinux?)");
+            "mprotect failed (did you mean to build with -DBRIM_SELINUX=ON?)");
 #endif
     }
   }

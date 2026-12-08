@@ -14,23 +14,12 @@
 *.bz2
 *.zip
 .gdb_history
-a.out
-brim_g
-/brim
-brim_c
-brim_p
-*-brim
-libbrim*.def
-
 config*.h
 *_.h
-config*.mak
-conftest*
-c2str
+
 tags
 TAGS
 *.pod
-*.tcov
 
 win32/doc
 win32/examples/libbrim_test.c
@@ -49,19 +38,3 @@ win32/include/brimdefs.h
 win32/include/stdatomic.h
 win32/include/tgmath.h
 
-tests/brimtest[1234]
-tests/brimtest.gcc
-tests/*.out*
-tests/*.ref
-tests/*.txt
-tests/*.gcc
-tests/*-cc*
-tests/*-brim*
-tests/libbrim_test
-tests/libbrim_test_mt
-tests/asm-c-connect
-tests/asm-c-connect-sep
-tests/vla_test
-tests/hello
-tests/tests2/fred.txt
-libbrim.dylib

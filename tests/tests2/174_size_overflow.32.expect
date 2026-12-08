@@ -1,0 +1,4 @@
+120 144 124
+1
+1
+174_size_overflow.c:9: panic: size calculation 536870911 * 12 overflows

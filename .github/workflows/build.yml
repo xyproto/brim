@@ -10,24 +10,24 @@ jobs:
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test brim (x86_64-linux)
-      run: ./configure && make && make test -k
+    - name: build & test brim (x86_64-linux)
+      run: cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-x86_64-osx:
     runs-on: macos-15-intel
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test brim (x86_64-osx)
-      run: ./configure && make && make test -k
+    - name: build & test brim (x86_64-osx)
+      run: cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-aarch64-osx:
     runs-on: macos-15
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test brim (aarch64-osx)
-      run: ./configure && make && make test -k
+    - name: build & test brim (aarch64-osx)
+      run: cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-x86_64-win32:
     runs-on: windows-2025
@@ -77,17 +77,17 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test brim (armv7-linux)
+      name: build & test brim (armv7-linux)
       with:
         arch: armv7
         distro: ubuntu22.04
         githubToken: ${{ github.token }}
         install: |
           apt-get update -q -y
-          apt-get install -q -y gcc make
+          apt-get install -q -y gcc make cmake
         run: |
             echo "::endgroup::" # flatten 'run container'
-            ./configure && make && make test -k
+            cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-aarch64-linux:
     runs-on: ubuntu-22.04
@@ -95,17 +95,17 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test brim (aarch64-linux)
+      name: build & test brim (aarch64-linux)
       with:
         arch: aarch64
         distro: ubuntu24.04
         githubToken: ${{ github.token }}
         install: |
           apt-get update -q -y
-          apt-get install -q -y gcc make
+          apt-get install -q -y gcc make cmake
         run: |
             echo "::endgroup::" # flatten 'run container'
-            ./configure && make && make test -k
+            cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-riscv64-linux:
     runs-on: ubuntu-22.04
@@ -113,27 +113,27 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test brim (riscv64-linux)
+      name: build & test brim (riscv64-linux)
       with:
         arch: riscv64
         distro: ubuntu22.04
         githubToken: ${{ github.token }}
         install: |
           apt-get update -q -y
-          apt-get install -q -y gcc make
+          apt-get install -q -y gcc make cmake
         run: |
             echo "::endgroup::" # flatten 'run container'
-            ./configure && make && make test -k
+            cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
 #  test-riscv64-linux-native:
 #    runs-on: ubuntu-24.04-riscv
 #    timeout-minutes: 8
 #    steps:
 #    - uses: actions/checkout@v4
-#    - name: make & test brim (riscv64-linux native)
+#    - name: build & test brim (riscv64-linux native)
 #      run: |
 #        uname -m  # riscv64
-#        ./configure && make && make test -k
+#        cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
 
   test-i386-linux:
     runs-on: ubuntu-latest
@@ -145,5 +145,5 @@ jobs:
         sudo dpkg --add-architecture i386
         sudo apt-get update -q -y
         sudo apt-get install -q -y gcc-multilib libc6-dev:i386
-    - name: make & test brim (i386-linux)
-      run: ./configure --cpu=i386 --cc="gcc -m32" && make && make test -k
+    - name: build & test brim (i386-linux)
+      run: CFLAGS=-m32 cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure

@@ -1215,7 +1215,8 @@ static void gen_index_check(int addr_only) {
     gen_op(TOK_UDIV);
     gen_cast_s(VT_SIZE_T);
   } else {
-    if (at->ref->c < 0 || at->ref->a.flexible || NOEVAL_WANTED)
+    if (at->ref->c < 0 || at->ref->a.flexible || NOEVAL_WANTED ||
+        (nocode_wanted & CODE_OFF_BIT))
       return;
     lim = at->ref->c;
     if ((vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST) {

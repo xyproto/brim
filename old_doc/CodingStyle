@@ -20,7 +20,7 @@ BRIM is mostly implemented in C90. Do not use any non-C90 features
 that are not already in use.
 
 Non-C90 features currently in use, as revealed by
-./configure --extra-cflags="-std=c90 -Wpedantic":
+cmake -B build -DCMAKE_C_FLAGS="-std=c90 -Wpedantic":
 
 - long long (including "LL" constants)
 - inline
@@ -32,13 +32,13 @@ Non-C90 features currently in use, as revealed by
 
     Testing
 
-A simple "make test" is sufficient for some simple changes. However,
+A simple "ctest --test-dir build" is sufficient for some simple changes. However,
 before committing a change consider performing some of the following
 additional tests:
 
-- Build and run "make test" on several architectures.
+- Build and run the tests on several architectures.
 
-- Build with ./configure --enable-cross.
+- Build with cmake -B build -DBRIM_CROSS=all.
 
 - If the generation of relocations has been changed, try compiling
   with BRIM and linking with GCC/Clang. If the linker has been
@@ -46,26 +46,17 @@ additional tests:
 
 - Test with ASan/UBSan to detect memory corruption and undefined behaviour:
 
-make clean
-./configure
-make
-make test
-cp libbrim.a libbrim.a.hide
-
-make clean
-./configure --extra-cflags="-fsanitize=address,undefined -g"
-make
-cp libbrim.a.hide libbrim.a
-make test
+cmake -B build-san -DCMAKE_C_FLAGS="-fsanitize=address,undefined -g"
+cmake --build build-san
+ctest --test-dir build-san
 
 - Test with Valgrind to detect some uses of uninitialised values:
 
-make clean
-./configure
-make
-# On Intel, because Valgrind does floating-point arithmetic differently:
-( cd tests && gcc -I.. brimtest.c && valgrind -q ./a.out > test.ref )
-make test BRIM="valgrind -q --leak-check=full `pwd`/brim -B`pwd` -I`pwd`"
+cmake -B build-vg -DBRIM_TEST_WRAPPER="valgrind -q --leak-check=full"
+cmake --build build-vg
+# On Intel, because Valgrind does floating-point arithmetic differently,
+# test3 and test1b differ from the reference output made with gcc:
+ctest --test-dir build-vg -E "test3|test1b"
 
   (Because of how VLAs are implemented, invalid reads are expected
   with 79_vla_continue.)
