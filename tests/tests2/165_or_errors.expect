@@ -1,0 +1,16 @@
+[test_falls_through]
+165_or_errors.c:6: error: 'or' block must not fall through
+
+[test_maybe_falls_through]
+165_or_errors.c:9: error: 'or' block must not fall through
+
+[test_struct_operand]
+165_or_errors.c:12: error: 'or' needs a pointer, arithmetic value or slice
+
+[test_return_inside_defer]
+165_or_errors.c:15: error: 'return' inside 'defer'
+
+[test_slice_fallback_type]
+165_or_errors.c:20: error: cannot convert 'float[:]' to 'int[:]'
+
+[test_valid]

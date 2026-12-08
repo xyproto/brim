@@ -1,0 +1,23 @@
+[test_not_constant]
+176_const_errors.c:4: error: constant 'A' needs an integer or floating constant
+
+[test_string]
+176_const_errors.c:7: error: constant 'S' needs an integer or floating constant
+
+[test_pointer]
+176_const_errors.c:10: error: constant 'P' needs an integer or floating constant
+
+[test_redeclared]
+176_const_errors.c:14: error: redeclaration of 'A'
+
+[test_assign]
+176_const_errors.c:18: error: lvalue expected
+
+[test_address]
+176_const_errors.c:22: error: lvalue expected
+
+[test_no_value]
+176_const_errors.c:25: error: type defaults to int
+
+[test_trailing_comma]
+176_const_errors.c:28: error: identifier expected

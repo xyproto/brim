@@ -20,7 +20,7 @@ int sum(int xs[:]) {
 
 int first_even(int xs[:]) {
   for (int *p : xs) {
-    int v = *p orelse continue;
+    int v = *p or continue;
     if (v % 2 == 0)
       return v;
   }

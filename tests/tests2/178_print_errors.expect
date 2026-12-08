@@ -1,0 +1,35 @@
+[test_struct]
+178_print_errors.c:7: error: cannot print a value of type 'struct S'
+
+[test_int_slice]
+178_print_errors.c:10: error: cannot print a value of type 'int[:]'
+
+[test_int_array]
+178_print_errors.c:13: error: cannot print a value of type 'int [2]'
+
+[test_void]
+178_print_errors.c:16: error: cannot print a value of type 'void'
+
+[test_unterminated]
+178_print_errors.c:19: error: unterminated '{{' in print
+
+[test_empty]
+178_print_errors.c:22: error: empty '{{}}' in print
+
+[test_bad_spec]
+178_print_errors.c:25: error: invalid print format '%d'
+
+[test_spec_mismatch]
+178_print_errors.c:28: error: format '%d' expects 'int', but argument 2 has type 'const char *'
+
+[test_slice_precision]
+178_print_errors.c:31: error: a precision cannot be used with a slice
+
+[test_undeclared]
+178_print_errors.c:34: error: 'nope' undeclared
+
+[test_bad_expression]
+178_print_errors.c:37: error: expression expected before '<eof>'
+
+[test_string_then_tokens]
+178_print_errors.c:40: error: ',' or ')' after a print string expected

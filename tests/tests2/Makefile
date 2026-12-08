@@ -114,9 +114,9 @@ endif
 163_defer_errors.test : FLAGS += -dt
 163_defer_errors.test : GEN = $(GEN-BRIM)
 164_defer.test : GEN = $(GEN-BRIM)
-165_orelse_errors.test : FLAGS += -dt
-165_orelse_errors.test : GEN = $(GEN-BRIM)
-166_orelse.test : GEN = $(GEN-BRIM)
+165_or_errors.test : FLAGS += -dt
+165_or_errors.test : GEN = $(GEN-BRIM)
+166_or.test : GEN = $(GEN-BRIM)
 167_slices.test : GEN = $(GEN-BRIM)
 168_slice_errors.test : FLAGS += -dt
 168_slice_errors.test : GEN = $(GEN-BRIM)
@@ -138,6 +138,12 @@ endif
 172_format_errors.test : GEN = $(GEN-BRIM)
 173_array_len.test : GEN = $(GEN-BRIM)
 174_size_overflow.test : GEN = $(GEN-BRIM)
+175_named_const.test : GEN = $(GEN-BRIM)
+176_const_errors.test : FLAGS += -dt
+176_const_errors.test : GEN = $(GEN-BRIM)
+177_print.test : GEN = $(GEN-BRIM)
+178_print_errors.test : FLAGS += -dt
+178_print_errors.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 
