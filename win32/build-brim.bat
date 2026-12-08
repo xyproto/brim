@@ -55,7 +55,7 @@ for %%f in (include\*.h) do @if exist ..\%%f call :del_file %%f
 for %%f in (include\brimlib.h examples\libbrim_test.c) do call :del_file %%f
 for %%f in (lib\*.o *.o *.obj *.def *.pdb *.lib *.exp *.ilk) do call :del_file %%f
 %LOG% removing directories:
-for %%f in (doc libbrim) do call :del_dir %%f
+for %%f in (libbrim) do call :del_dir %%f
 %LOG% done.
 exit /B 0
 :del_file
@@ -144,12 +144,10 @@ echo>..\config.h #define BRIM_VERSION "%VERSION%"
 @if (%EXES_ONLY%)==(yes) goto :files_done
 
 if not exist libbrim mkdir libbrim
-if not exist doc mkdir doc
 copy>nul ..\include\*.h include
 copy>nul ..\brimlib.h include
 copy>nul ..\libbrim.h libbrim
 copy>nul ..\tests\libbrim_test.c examples
-copy>nul brim-win32.txt doc
 
 if exist libbrim.dll .\brim -impdef libbrim.dll -o libbrim\libbrim.def
 @if errorlevel 1 goto :the_end
@@ -167,7 +165,7 @@ for %%f in (*brim.exe *brim.dll) do @copy>nul %%f %BINDIR%\%%f
 if not exist %BRIMDIR% mkdir %BRIMDIR%
 @if not exist %BRIMDIR%\lib mkdir %BRIMDIR%\lib
 for %%f in (lib\*.a lib\*.o lib\*.def) do @copy>nul %%f %BRIMDIR%\%%f
-for %%f in (include examples libbrim doc) do @xcopy>nul /s/i/q/y %%f %BRIMDIR%\%%f
+for %%f in (include examples libbrim) do @xcopy>nul /s/i/q/y %%f %BRIMDIR%\%%f
 
 :the_end
 exit /B %ERRORLEVEL%

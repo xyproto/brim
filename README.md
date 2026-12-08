@@ -2,7 +2,7 @@
 
 This is a fork of the C compiler `tcc` + some syntax improvements + some memory safety.
 
-TCC is written by Fabrice Bellard. He also have several other excellent projects.
+TCC is written by Fabrice Bellard. He also has several other excellent projects.
 
 This dialect of C is the Brim programming language.
 Brim is ANSI C + most of C99 + some GNUC extensions including inline Assembly + Brim additions.

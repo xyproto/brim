@@ -803,7 +803,7 @@ struct BRIMState {
 
   /* use GNU C extensions */
   unsigned char gnu_ext;
-  /* use TinyCC extensions */
+  /* use Brim extensions */
   unsigned char brim_ext;
 
   unsigned char dflag; /* -dX value */

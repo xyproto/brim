@@ -24,7 +24,6 @@ libdir=""
 brimdir=""
 includedir=""
 mandir=""
-infodir=""
 sysroot=""
 cross_prefix=""
 os_release=""
@@ -116,10 +115,6 @@ for opt do
   ;;
   --mandir=*) assign_opt "$opt"
   ;;
-  --infodir=*) assign_opt "$opt"
-  ;;
-  --docdir=*) assign_opt "$opt"
-  ;;
   --sysroot=*) assign_opt "$opt"
   ;;
   --targetos=*) assign_opt "$opt"
@@ -198,9 +193,7 @@ Standard options:
   --brimdir=DIR             installation directory [EPREFIX/lib/brim]
   --includedir=DIR         C header files in DIR [PREFIX/include]
   --sharedir=DIR           documentation root DIR [PREFIX/share]
-  --docdir=DIR             documentation in DIR [SHAREDIR/doc/brim]
   --mandir=DIR             man documentation in DIR [SHAREDIR/man]
-  --infodir=DIR            info documentation in DIR [SHAREDIR/info]
    -q                      be quiet
 
 Advanced options (experts only):
@@ -420,7 +413,6 @@ case $targetos in
     default prefix "C:/Program Files/brim"
     default brimdir "${prefix}"
     default bindir "${brimdir}"
-    default docdir "${brimdir}/doc"
     default libdir "${brimdir}/libbrim"
     # set brimdir at runtime from executable path
     test "$brimdir" = "$bindir" && brimdir_auto="yes"
@@ -446,9 +438,7 @@ if test "$mingw32" = "no"; then
   default brimdir       "${libdir}/brim"
   default includedir   "${prefix}/include"
   default sharedir     "${prefix}/share"
-  default docdir       "${sharedir}/doc"
   default mandir       "${sharedir}/man"
-  default infodir      "${sharedir}/info"
 fi
 
 if test x"$show_help" = "xyes" ; then
@@ -562,12 +552,10 @@ fcho() { if test -n "$2"; then echo "$1$2"; fi }
 
 if test -z "$quiet"; then
 fcho "Binary directory    " "$bindir"
-fcho "TinyCC directory    " "$brimdir"
+fcho "Brim directory      " "$brimdir"
 fcho "Library directory   " "$libdir"
 fcho "Include directory   " "$includedir"
 fcho "Manual directory    " "$mandir"
-fcho "Info directory      " "$infodir"
-fcho "Doc directory       " "$docdir"
 fcho "Target root prefix  " "$sysroot"
 echo "Source path         $source_path"
 echo "Build OS            $(uname -m -s)"
@@ -594,8 +582,6 @@ brimdir=\$(DESTDIR)$brimdir
 libdir=\$(DESTDIR)$libdir
 includedir=\$(DESTDIR)$includedir
 mandir=\$(DESTDIR)$mandir
-infodir=\$(DESTDIR)$infodir
-docdir=\$(DESTDIR)$docdir
 CC=$cc
 CC_NAME=$cc_name
 GCC_MAJOR=$gcc_major

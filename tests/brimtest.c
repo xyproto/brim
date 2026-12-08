@@ -4409,7 +4409,7 @@ void func_arg_test(void)
 #define CORRECT_CR_HANDLING
 
 /* deprecated and no longer supported in gcc 3.3 */
-/* no longer supported by default in TinyCC */
+/* no longer supported by default in Brim */
 #ifdef __TINYC__
 /* # define ACCEPT_LF_IN_STRINGS */
 #endif

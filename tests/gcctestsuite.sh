@@ -23,9 +23,9 @@ then
   elif [ -f "../include/brimdefs.h" ]
   then
     BRIM_SOURCE_PATH=".."
-  elif [ -f "../tinycc/include/brimdefs.h" ]
+  elif [ -f "../brim/include/brimdefs.h" ]
   then
-    BRIM_SOURCE_PATH="../tinycc"
+    BRIM_SOURCE_PATH="../brim"
   fi
 fi
 

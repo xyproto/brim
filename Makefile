@@ -328,7 +328,7 @@ libbrim.def : libbrim.dll brim$(EXESUF)
 	$S$(XBRIM) -impdef $< -o $@
 XBRIM ?= ./brim$(EXESUF)
 
-# TinyCC runtime libraries
+# Brim runtime libraries
 libbrim1.a : brim$(EXESUF) FORCE
 	@$(MAKE) -C lib
 
@@ -398,7 +398,6 @@ install-win:
 	$(call IR,$(TOPSRC)/win32/examples,"$(brimdir)/examples")
 	$(call IF,$(TOPSRC)/tests/libbrim_test.c,"$(brimdir)/examples")
 	$(call IFw,$(TOPSRC)/libbrim.h libbrim.def libbrim.a,"$(libdir)")
-	$(call IFw,$(TOPSRC)/win32/brim-win32.txt,"$(docdir)")
 ifneq "$(wildcard $(LIBBRIM1_U))" ""
 	$(call IFw,$(LIBBRIM1_U),"$(brimdir)/lib")
 	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/lib/include")
@@ -407,8 +406,8 @@ endif
 # uninstall on windows
 uninstall-win:
 	@rm -fv $(foreach P,libbrim*.dll $(PROGS) *-brim.exe,"$(bindir)"/$P)
-	@rm -fr $(foreach P,doc examples include lib libbrim,"$(brimdir)"/$P/*)
-	@rm -frv $(foreach P,doc examples include lib libbrim,"$(brimdir)"/$P)
+	@rm -fr $(foreach P,examples include lib libbrim,"$(brimdir)"/$P/*)
+	@rm -frv $(foreach P,examples include lib libbrim,"$(brimdir)"/$P)
 
 # the msys-git shell works to configure && make except it does not have install
 ifeq ($(OS),Windows_NT)
@@ -426,14 +425,12 @@ tags : ; ctags $(TAGFILES)
 # cannot have both tags and TAGS on windows
 ETAGS : ; etags $(TAGFILES)
 
-# create release tarball from *current* git branch (converting two files to CRLF)
+# create release tarball from *current* git branch (converting build-brim.bat to CRLF)
 BRIM-VERSION = brim-$(VERSION)
 tar:
 	mkdir -p $(BRIM-VERSION)
 	( cd $(BRIM-VERSION) && git --git-dir ../.git checkout -f )
-	for f in brim-win32.txt build-brim.bat ; do \
-	    cat win32/$$f | sed 's,\(.*\),\1\r,g' > $(BRIM-VERSION)/win32/$$f ; \
-	done
+	sed 's,\(.*\),\1\r,g' win32/build-brim.bat > $(BRIM-VERSION)/win32/build-brim.bat
 	tar cjf $(BRIM-VERSION).tar.bz2 $(BRIM-VERSION)
 	rm -rf $(BRIM-VERSION)
 	git reset

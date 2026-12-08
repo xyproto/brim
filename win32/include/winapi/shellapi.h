@@ -24,7 +24,7 @@
 #endif
 #endif
 
-/* SHDOCAPI[_] definitions not required in this TinyCC minimal header */
+/* SHDOCAPI[_] definitions not required in this Brim minimal header */
 
 #if !defined(_WIN64)
 #include <pshpack1.h>
@@ -42,7 +42,7 @@ extern "C" {
 #define FindExecutable FindExecutableA
 #endif
 
-  /* minimal subset distributed with TinyCC. nShowCmd is at winuser.h */
+  /* minimal subset distributed with Brim. nShowCmd is at winuser.h */
   SHSTDAPI_(HINSTANCE) ShellExecuteA(HWND hwnd,LPCSTR lpOperation,LPCSTR lpFile,LPCSTR lpParameters,LPCSTR lpDirectory,INT nShowCmd);
   SHSTDAPI_(HINSTANCE) ShellExecuteW(HWND hwnd,LPCWSTR lpOperation,LPCWSTR lpFile,LPCWSTR lpParameters,LPCWSTR lpDirectory,INT nShowCmd);
   SHSTDAPI_(HINSTANCE) FindExecutableA(LPCSTR lpFile,LPCSTR lpDirectory,LPSTR lpResult);
