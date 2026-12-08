@@ -14,13 +14,14 @@ wchar_t **__wargv;
 
 #if __aarch64__ || __x86_64__
 /* MSVC x64 intrinsic */
-void __faststorefence(void) {
+void __faststorefence(void)
+{
 #if __aarch64__
-  /* ARM64: Data Memory Barrier (Inner Shareable) */
-  __asm__("dmb ish");
+    /* ARM64: Data Memory Barrier (Inner Shareable) */
+    __asm__("dmb ish");
 #elif __x86_64__
-  /* x86-64: lock prefix to flush store buffer */
-  __asm__("lock; orl $0,(%%rsp)" ::: "memory");
+    /* x86-64: lock prefix to flush store buffer */
+    __asm__("lock; orl $0,(%%rsp)" ::: "memory");
 #endif
 }
 #endif

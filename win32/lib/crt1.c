@@ -4,18 +4,18 @@
 // _UNICODE for tchar.h, UNICODE for API
 #include <tchar.h>
 
+#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <windows.h>
 
-#define _UNKNOWN_APP 0
-#define _CONSOLE_APP 1
-#define _GUI_APP 2
+#define _UNKNOWN_APP    0
+#define _CONSOLE_APP    1
+#define _GUI_APP        2
 
-#define _MCW_PC 0x00030000 // Precision Control
-#define _PC_24 0x00020000  // 24 bits
-#define _PC_53 0x00010000  // 53 bits
-#define _PC_64 0x00000000  // 64 bits
+#define _MCW_PC         0x00030000 // Precision Control
+#define _PC_24          0x00020000 // 24 bits
+#define _PC_53          0x00010000 // 53 bits
+#define _PC_64          0x00000000 // 64 bits
 
 #ifdef _UNICODE
 #define __tgetmainargs __wgetmainargs
@@ -29,43 +29,42 @@
 #define _runtmain _runmain
 #endif
 
-typedef struct {
-  int newmode;
-} _startupinfo;
-int __cdecl __tgetmainargs(int *pargc, _TCHAR ***pargv, _TCHAR ***penv,
-                           int globb, _startupinfo *);
+typedef struct { int newmode; } _startupinfo;
+int __cdecl __tgetmainargs(int *pargc, _TCHAR ***pargv, _TCHAR ***penv, int globb, _startupinfo*);
 void __cdecl __set_app_type(int apptype);
 unsigned int __cdecl _controlfp(unsigned int new_value, unsigned int mask);
-extern int _tmain(int argc, _TCHAR *argv[], _TCHAR *env[]);
+extern int _tmain(int argc, _TCHAR * argv[], _TCHAR * env[]);
 
 #include "crtinit.c"
 
 /* Allow command-line globbing with "int _dowildcard = 1;" in the user source */
 int _dowildcard;
 
-static LONG WINAPI catch_sig(EXCEPTION_POINTERS *ex) {
+static LONG WINAPI catch_sig(EXCEPTION_POINTERS *ex)
+{
   return _XcptFilter(ex->ExceptionRecord->ExceptionCode, ex);
 }
 
-void _tstart(void) {
-  int ret;
+void _tstart(void)
+{
+    int ret;
 
-  _startupinfo start_info = {0};
-  SetUnhandledExceptionFilter(catch_sig);
-  // Sets the current application type
-  __set_app_type(_CONSOLE_APP);
+    _startupinfo start_info = {0};
+    SetUnhandledExceptionFilter(catch_sig);
+    // Sets the current application type
+    __set_app_type(_CONSOLE_APP);
 
-  // Set default FP precision to 53 bits (8-byte double)
-  // _MCW_PC (Precision control) is not supported on ARM
+    // Set default FP precision to 53 bits (8-byte double)
+    // _MCW_PC (Precision control) is not supported on ARM
 #if defined __i386__ || defined __x86_64__
-  _controlfp(_PC_53, _MCW_PC);
+    _controlfp(_PC_53, _MCW_PC);
 #endif
 
-  __tgetmainargs(&__argc, &__targv, &_tenviron, _dowildcard, &start_info);
-  run_ctors(__argc, __targv, _tenviron);
-  ret = _tmain(__argc, __targv, _tenviron);
-  run_dtors();
-  exit(ret);
+    __tgetmainargs( &__argc, &__targv, &_tenviron, _dowildcard, &start_info);
+    run_ctors(__argc, __targv, _tenviron);
+    ret = _tmain(__argc, __targv, _tenviron);
+    run_dtors();
+    exit(ret);
 }
 
 // =============================================
@@ -73,32 +72,33 @@ void _tstart(void) {
 
 __attribute__((weak)) extern int __run_on_exit();
 
-int _runtmain(int argc, /* as brim passed in */ char **argv) {
-  int ret;
+int _runtmain(int argc, /* as brim passed in */ char **argv)
+{
+    int ret;
 #if defined UNICODE || defined __aarch64__
-  _startupinfo start_info = {0};
-  __tgetmainargs(&__argc, &__targv, &_tenviron, 0, &start_info);
+    _startupinfo start_info = {0};
+    __tgetmainargs(&__argc, &__targv, &_tenviron, 0, &start_info);
 #endif
 #ifdef UNICODE
-  /* may be wrong when brim has received wildcards (*.c) */
-  if (argc < __argc) {
-    __targv += __argc - argc;
-    __argc = argc;
-  }
+    /* may be wrong when brim has received wildcards (*.c) */
+    if (argc < __argc) {
+        __targv += __argc - argc;
+        __argc = argc;
+    }
 #else
-  __argc = argc;
-  __targv = argv;
+    __argc = argc;
+    __targv = argv;
 #endif
 #if defined __i386__ || defined __x86_64__
-  _controlfp(_PC_53, _MCW_PC);
+    _controlfp(_PC_53, _MCW_PC);
 #endif
-  run_ctors(__argc, __targv, _tenviron);
-  ret = _tmain(__argc, __targv, _tenviron);
-  fflush(stdout);
-  fflush(stderr);
-  run_dtors();
-  __run_on_exit(ret);
-  return ret;
+    run_ctors(__argc, __targv, _tenviron);
+    ret = _tmain(__argc, __targv, _tenviron);
+    fflush(stdout);
+    fflush(stderr);
+    run_dtors();
+    __run_on_exit(ret);
+    return ret;
 }
 
 // =============================================

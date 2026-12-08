@@ -774,7 +774,6 @@ struct BRIMState {
   unsigned char warn_error;
   unsigned char warn_write_strings;
   unsigned char warn_unsupported;
-  unsigned char warn_implicit_function_declaration;
   unsigned char warn_discarded_qualifiers;
 #define WARN_ON 1         /* warning is on (-Woption) */
   unsigned char warn_num; /* temp var for brim_warning_c() */

@@ -1,0 +1,22 @@
+[test_return_local_address]
+162_memory_errors.c:2: error: function returns address of local variable
+
+[test_return_local_array]
+162_memory_errors.c:5: error: function returns address of local variable
+
+[test_return_param_address]
+162_memory_errors.c:8: error: function returns address of local variable
+
+[test_return_member_address]
+162_memory_errors.c:12: error: function returns address of local variable
+
+[test_return_cast_address]
+162_memory_errors.c:15: error: function returns address of local variable
+
+[test_return_compound_literal]
+162_memory_errors.c:18: error: function returns address of local variable
+
+[test_implicit_declaration]
+162_memory_errors.c:21: error: implicit declaration of function 'undeclared'
+
+[test_valid]

@@ -119,7 +119,6 @@ static const char help2[] =
     "  write-strings                 strings are const\n"
     "  unsupported                   warn about ignored options, pragmas, "
     "etc.\n"
-    "  implicit-function-declaration warn for missing prototype (*)\n"
     "  discarded-qualifiers          warn when const is dropped (*)\n"
     "-f[no-]... flags:\n"
     "  unsigned-char                 default char is unsigned\n"

@@ -831,7 +831,6 @@ LIBBRIMAPI BRIMState *brim_new(void) {
   s->nocommon = 1;
   s->dollars_in_identifiers = 1; /*on by default like in gcc/clang*/
   s->cversion = 199901;          /* default unless -std=c11 is supplied */
-  s->warn_implicit_function_declaration = 1;
   s->warn_discarded_qualifiers = 1;
   s->ms_extensions = 1;
   s->unwind_tables = 1;
@@ -1642,8 +1641,6 @@ static const FlagDef options_W[] = {
     {offsetof(BRIMState, warn_error), 0, "error"},
     {offsetof(BRIMState, warn_write_strings), 0, "write-strings"},
     {offsetof(BRIMState, warn_unsupported), 0, "unsupported"},
-    {offsetof(BRIMState, warn_implicit_function_declaration), WD_ALL,
-     "implicit-function-declaration"},
     {offsetof(BRIMState, warn_discarded_qualifiers), WD_ALL,
      "discarded-qualifiers"},
     {0, 0, NULL}};

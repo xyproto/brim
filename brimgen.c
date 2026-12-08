@@ -4018,11 +4018,10 @@ redo:
 
       skip('(');
       s = sym_find(tok);
-      if (!s) {
-        brim_warning_c(warn_implicit_function_declaration)(
-            "implicit declaration of function '%s'", get_tok_str(tok, &tokc));
-        s = external_global_sym(tok, &func_old_type);
-      } else if ((s->type.t & VT_BTYPE) != VT_FUNC)
+      if (!s)
+        brim_error("implicit declaration of function '%s'",
+                   get_tok_str(tok, &tokc));
+      if ((s->type.t & VT_BTYPE) != VT_FUNC)
         brim_error("'%s' is not declared as function", get_tok_str(tok, &tokc));
       ad->cleanup_func = s;
       next();
@@ -6198,9 +6197,8 @@ tok_next:
         brim_error("'%s' undeclared", name);
       /* for simple function calls, we tolerate undeclared
          external reference to int() function */
-      if (!func_old)
-        brim_warning_c(warn_implicit_function_declaration)(
-            "implicit declaration of function '%s'", name);
+      if (!s)
+        brim_error("implicit declaration of function '%s'", name);
       s = external_global_sym(t, &func_old_type);
     }
 
@@ -7306,6 +7304,9 @@ again:
       gexpr();
       if (b) {
         gen_assign_cast(&func_vt);
+        if ((func_vt.t & VT_BTYPE) == VT_PTR
+            && (vtop->r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL)
+          brim_error("function returns address of local variable");
       } else {
         if (vtop->type.t != VT_VOID)
           brim_warning("void function returns a value");
