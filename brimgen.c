@@ -7304,8 +7304,8 @@ again:
       gexpr();
       if (b) {
         gen_assign_cast(&func_vt);
-        if ((func_vt.t & VT_BTYPE) == VT_PTR
-            && (vtop->r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL)
+        if ((func_vt.t & VT_BTYPE) == VT_PTR &&
+            (vtop->r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL)
           brim_error("function returns address of local variable");
       } else {
         if (vtop->type.t != VT_VOID)

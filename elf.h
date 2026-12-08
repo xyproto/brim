@@ -1671,18 +1671,20 @@ typedef struct {
 #define DT_MIPS_OPTIONS 0x70000029   /* Address of .options.  */
 #define DT_MIPS_INTERFACE 0x7000002a /* Address of .interface.  */
 #define DT_MIPS_DYNSTR_ALIGN 0x7000002b
-#define DT_MIPS_INTERFACE_SIZE 0x7000002c /* Size of the .interface section.   \
-                                           */
+#define DT_MIPS_INTERFACE_SIZE                                                 \
+  0x7000002c /* Size of the .interface section.                                \
+              */
 #define DT_MIPS_RLD_TEXT_RESOLVE_ADDR                                          \
   0x7000002d /* Address of rld_text_rsolve                                     \
                 function stored in GOT.  */
 #define DT_MIPS_PERF_SUFFIX                                                    \
-  0x7000002e                            /* Default suffix of dso to be added   \
-                                           by rld on dlopen() calls.  */
-#define DT_MIPS_COMPACT_SIZE 0x7000002f /* (O32)Size of compact rel section.   \
-                                         */
-#define DT_MIPS_GP_VALUE 0x70000030     /* GP value for aux GOTs.  */
-#define DT_MIPS_AUX_DYNAMIC 0x70000031  /* Address of aux .dynamic.  */
+  0x7000002e /* Default suffix of dso to be added                              \
+                by rld on dlopen() calls.  */
+#define DT_MIPS_COMPACT_SIZE                                                   \
+  0x7000002f                           /* (O32)Size of compact rel section.    \
+                                        */
+#define DT_MIPS_GP_VALUE 0x70000030    /* GP value for aux GOTs.  */
+#define DT_MIPS_AUX_DYNAMIC 0x70000031 /* Address of aux .dynamic.  */
 /* The address of .got.plt in an executable using the new non-PIC ABI.  */
 #define DT_MIPS_PLTGOT 0x70000032
 /* The base of the PLT in an executable using the new non-PIC ABI if that
@@ -2372,7 +2374,8 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_AARCH64_LD64_GOTOFF_LO15 310  /* GOT-rel. off. LD/ST imm. 14:3.  */
 #define R_AARCH64_ADR_GOT_PAGE 311      /* P-page-rel. GOT off. ADRP 32:12.  */
 #define R_AARCH64_LD64_GOT_LO12_NC 312  /* Dir. GOT off. LD/ST imm. 11:3.  */
-#define R_AARCH64_LD64_GOTPAGE_LO15 313 /* GOT-page-rel. GOT off. LD/ST 14:3   \
+#define R_AARCH64_LD64_GOTPAGE_LO15                                            \
+  313                                   /* GOT-page-rel. GOT off. LD/ST 14:3   \
                                          */
 #define R_AARCH64_TLSGD_ADR_PREL21 512  /* PC-relative ADR imm. 20:0.  */
 #define R_AARCH64_TLSGD_ADR_PAGE21 513  /* page-rel. ADRP imm. 32:12.  */
@@ -2390,9 +2393,10 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_AARCH64_TLSLD_MOVW_DTPREL_G1_NC 525 /* Likewise; MOVK; no check.  */
 #define R_AARCH64_TLSLD_MOVW_DTPREL_G0 526    /* TLS DTP-rel. MOV{N,Z} 15:0.  */
 #define R_AARCH64_TLSLD_MOVW_DTPREL_G0_NC 527 /* Likewise; MOVK; no check.  */
-#define R_AARCH64_TLSLD_ADD_DTPREL_HI12 528   /* DTP-rel. ADD imm. from 23:12. \
-                                               */
-#define R_AARCH64_TLSLD_ADD_DTPREL_LO12 529   /* DTP-rel. ADD imm. from 11:0. */
+#define R_AARCH64_TLSLD_ADD_DTPREL_HI12                                        \
+  528                                       /* DTP-rel. ADD imm. from 23:12.   \
+                                             */
+#define R_AARCH64_TLSLD_ADD_DTPREL_LO12 529 /* DTP-rel. ADD imm. from 11:0. */
 #define R_AARCH64_TLSLD_ADD_DTPREL_LO12_NC 530 /* Likewise; no ovfl. check. */
 #define R_AARCH64_TLSLD_LDST8_DTPREL_LO12 531  /* DTP-rel. LD/ST imm. 11:0.  */
 #define R_AARCH64_TLSLD_LDST8_DTPREL_LO12_NC 532 /* Likewise; no check.  */
@@ -2416,7 +2420,8 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_AARCH64_TLSLE_ADD_TPREL_LO12 550    /* TP-rel. ADD imm. 11:0.  */
 #define R_AARCH64_TLSLE_ADD_TPREL_LO12_NC 551 /* Likewise; no ovfl. check.  */
 #define R_AARCH64_TLSLE_LDST8_TPREL_LO12 552  /* TP-rel. LD/ST off. 11:0.  */
-#define R_AARCH64_TLSLE_LDST8_TPREL_LO12_NC 553  /* Likewise; no ovfl. check.  \
+#define R_AARCH64_TLSLE_LDST8_TPREL_LO12_NC                                    \
+  553                                            /* Likewise; no ovfl. check.  \
                                                   */
 #define R_AARCH64_TLSLE_LDST16_TPREL_LO12 554    /* TP-rel. LD/ST off. 11:1.  */
 #define R_AARCH64_TLSLE_LDST16_TPREL_LO12_NC 555 /* Likewise; no check.  */
@@ -2436,8 +2441,9 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_AARCH64_TLSDESC_CALL 569       /* Relax BLR.  */
 #define R_AARCH64_TLSLE_LDST128_TPREL_LO12 570 /* TP-rel. LD/ST off. 11:4.  */
 #define R_AARCH64_TLSLE_LDST128_TPREL_LO12_NC 571 /* Likewise; no check.  */
-#define R_AARCH64_TLSLD_LDST128_DTPREL_LO12 572   /* DTP-rel. LD/ST imm. 11:4. \
-                                                   */
+#define R_AARCH64_TLSLD_LDST128_DTPREL_LO12                                    \
+  572 /* DTP-rel. LD/ST imm. 11:4.                                             \
+       */
 #define R_AARCH64_TLSLD_LDST128_DTPREL_LO12_NC 573 /* Likewise; no check.  */
 #define R_AARCH64_COPY 1024         /* Copy symbol at runtime.  */
 #define R_AARCH64_GLOB_DAT 1025     /* Create GOT entry.  */
@@ -3118,25 +3124,33 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_TILEPRO_IMM16_X1_TLS_GD 67    /* X1 pipe 16-bit TLS GD offset */
 #define R_TILEPRO_IMM16_X0_TLS_GD_LO 68 /* X0 pipe low 16-bit TLS GD offset */
 #define R_TILEPRO_IMM16_X1_TLS_GD_LO 69 /* X1 pipe low 16-bit TLS GD offset */
-#define R_TILEPRO_IMM16_X0_TLS_GD_HI 70 /* X0 pipe high 16-bit TLS GD offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_GD_HI 71 /* X1 pipe high 16-bit TLS GD offset   \
-                                         */
-#define R_TILEPRO_IMM16_X0_TLS_GD_HA 72 /* X0 pipe ha() 16-bit TLS GD offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_GD_HA 73 /* X1 pipe ha() 16-bit TLS GD offset   \
+#define R_TILEPRO_IMM16_X0_TLS_GD_HI                                           \
+  70 /* X0 pipe high 16-bit TLS GD offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_GD_HI                                           \
+  71 /* X1 pipe high 16-bit TLS GD offset                                      \
+      */
+#define R_TILEPRO_IMM16_X0_TLS_GD_HA                                           \
+  72 /* X0 pipe ha() 16-bit TLS GD offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_GD_HA                                           \
+  73                                    /* X1 pipe ha() 16-bit TLS GD offset   \
                                          */
 #define R_TILEPRO_IMM16_X0_TLS_IE 74    /* X0 pipe 16-bit TLS IE offset */
 #define R_TILEPRO_IMM16_X1_TLS_IE 75    /* X1 pipe 16-bit TLS IE offset */
 #define R_TILEPRO_IMM16_X0_TLS_IE_LO 76 /* X0 pipe low 16-bit TLS IE offset */
 #define R_TILEPRO_IMM16_X1_TLS_IE_LO 77 /* X1 pipe low 16-bit TLS IE offset */
-#define R_TILEPRO_IMM16_X0_TLS_IE_HI 78 /* X0 pipe high 16-bit TLS IE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_IE_HI 79 /* X1 pipe high 16-bit TLS IE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X0_TLS_IE_HA 80 /* X0 pipe ha() 16-bit TLS IE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_IE_HA 81 /* X1 pipe ha() 16-bit TLS IE offset   \
+#define R_TILEPRO_IMM16_X0_TLS_IE_HI                                           \
+  78 /* X0 pipe high 16-bit TLS IE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_IE_HI                                           \
+  79 /* X1 pipe high 16-bit TLS IE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X0_TLS_IE_HA                                           \
+  80 /* X0 pipe ha() 16-bit TLS IE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_IE_HA                                           \
+  81                                    /* X1 pipe ha() 16-bit TLS IE offset   \
                                          */
 #define R_TILEPRO_TLS_DTPMOD32 82       /* ID of module containing symbol */
 #define R_TILEPRO_TLS_DTPOFF32 83       /* Offset in TLS block */
@@ -3145,14 +3159,18 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_TILEPRO_IMM16_X1_TLS_LE 86    /* X1 pipe 16-bit TLS LE offset */
 #define R_TILEPRO_IMM16_X0_TLS_LE_LO 87 /* X0 pipe low 16-bit TLS LE offset */
 #define R_TILEPRO_IMM16_X1_TLS_LE_LO 88 /* X1 pipe low 16-bit TLS LE offset */
-#define R_TILEPRO_IMM16_X0_TLS_LE_HI 89 /* X0 pipe high 16-bit TLS LE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_LE_HI 90 /* X1 pipe high 16-bit TLS LE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X0_TLS_LE_HA 91 /* X0 pipe ha() 16-bit TLS LE offset   \
-                                         */
-#define R_TILEPRO_IMM16_X1_TLS_LE_HA 92 /* X1 pipe ha() 16-bit TLS LE offset   \
-                                         */
+#define R_TILEPRO_IMM16_X0_TLS_LE_HI                                           \
+  89 /* X0 pipe high 16-bit TLS LE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_LE_HI                                           \
+  90 /* X1 pipe high 16-bit TLS LE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X0_TLS_LE_HA                                           \
+  91 /* X0 pipe ha() 16-bit TLS LE offset                                      \
+      */
+#define R_TILEPRO_IMM16_X1_TLS_LE_HA                                           \
+  92 /* X1 pipe ha() 16-bit TLS LE offset                                      \
+      */
 
 #define R_TILEPRO_GNU_VTINHERIT 128 /* GNU C++ vtable hierarchy */
 #define R_TILEPRO_GNU_VTENTRY 129   /* GNU C++ vtable member usage */
@@ -3232,20 +3250,24 @@ typedef Elf32_Addr Elf32_Conflict;
 #define R_TILEGX_IMM16_X1_HW1_PLT_PCREL 69  /* X1 pipe PC-rel PLT hword 1 */
 #define R_TILEGX_IMM16_X0_HW2_PLT_PCREL 70  /* X0 pipe PC-rel PLT hword 2 */
 #define R_TILEGX_IMM16_X1_HW2_PLT_PCREL 71  /* X1 pipe PC-rel PLT hword 2 */
-#define R_TILEGX_IMM16_X0_HW0_LAST_GOT 72   /* X0 pipe last hword 0 GOT offset \
-                                             */
-#define R_TILEGX_IMM16_X1_HW0_LAST_GOT 73   /* X1 pipe last hword 0 GOT offset \
-                                             */
-#define R_TILEGX_IMM16_X0_HW1_LAST_GOT 74   /* X0 pipe last hword 1 GOT offset \
-                                             */
-#define R_TILEGX_IMM16_X1_HW1_LAST_GOT 75   /* X1 pipe last hword 1 GOT offset \
-                                             */
-#define R_TILEGX_IMM16_X0_HW3_PLT_PCREL 76  /* X0 pipe PC-rel PLT hword 3 */
-#define R_TILEGX_IMM16_X1_HW3_PLT_PCREL 77  /* X1 pipe PC-rel PLT hword 3 */
-#define R_TILEGX_IMM16_X0_HW0_TLS_GD 78     /* X0 pipe hword 0 TLS GD offset */
-#define R_TILEGX_IMM16_X1_HW0_TLS_GD 79     /* X1 pipe hword 0 TLS GD offset */
-#define R_TILEGX_IMM16_X0_HW0_TLS_LE 80     /* X0 pipe hword 0 TLS LE offset */
-#define R_TILEGX_IMM16_X1_HW0_TLS_LE 81     /* X1 pipe hword 0 TLS LE offset */
+#define R_TILEGX_IMM16_X0_HW0_LAST_GOT                                         \
+  72 /* X0 pipe last hword 0 GOT offset                                        \
+      */
+#define R_TILEGX_IMM16_X1_HW0_LAST_GOT                                         \
+  73 /* X1 pipe last hword 0 GOT offset                                        \
+      */
+#define R_TILEGX_IMM16_X0_HW1_LAST_GOT                                         \
+  74 /* X0 pipe last hword 1 GOT offset                                        \
+      */
+#define R_TILEGX_IMM16_X1_HW1_LAST_GOT                                         \
+  75                                       /* X1 pipe last hword 1 GOT offset  \
+                                            */
+#define R_TILEGX_IMM16_X0_HW3_PLT_PCREL 76 /* X0 pipe PC-rel PLT hword 3 */
+#define R_TILEGX_IMM16_X1_HW3_PLT_PCREL 77 /* X1 pipe PC-rel PLT hword 3 */
+#define R_TILEGX_IMM16_X0_HW0_TLS_GD 78    /* X0 pipe hword 0 TLS GD offset */
+#define R_TILEGX_IMM16_X1_HW0_TLS_GD 79    /* X1 pipe hword 0 TLS GD offset */
+#define R_TILEGX_IMM16_X0_HW0_TLS_LE 80    /* X0 pipe hword 0 TLS LE offset */
+#define R_TILEGX_IMM16_X1_HW0_TLS_LE 81    /* X1 pipe hword 0 TLS LE offset */
 #define R_TILEGX_IMM16_X0_HW0_LAST_TLS_LE 82 /* X0 pipe last hword 0 LE off */
 #define R_TILEGX_IMM16_X1_HW0_LAST_TLS_LE 83 /* X1 pipe last hword 0 LE off */
 #define R_TILEGX_IMM16_X0_HW1_LAST_TLS_LE 84 /* X0 pipe last hword 1 LE off */
@@ -3269,14 +3291,18 @@ typedef Elf32_Addr Elf32_Conflict;
   98 /* X0 pipe PC-rel PLT last hword 2 */
 #define R_TILEGX_IMM16_X1_HW2_LAST_PLT_PCREL                                   \
   99 /* X1 pipe PC-rel PLT last hword 2 */
-#define R_TILEGX_IMM16_X0_HW0_LAST_TLS_IE 100 /* X0 pipe last hword 0 IE off   \
-                                               */
-#define R_TILEGX_IMM16_X1_HW0_LAST_TLS_IE 101 /* X1 pipe last hword 0 IE off   \
-                                               */
-#define R_TILEGX_IMM16_X0_HW1_LAST_TLS_IE 102 /* X0 pipe last hword 1 IE off   \
-                                               */
-#define R_TILEGX_IMM16_X1_HW1_LAST_TLS_IE 103 /* X1 pipe last hword 1 IE off   \
-                                               */
+#define R_TILEGX_IMM16_X0_HW0_LAST_TLS_IE                                      \
+  100 /* X0 pipe last hword 0 IE off                                           \
+       */
+#define R_TILEGX_IMM16_X1_HW0_LAST_TLS_IE                                      \
+  101 /* X1 pipe last hword 0 IE off                                           \
+       */
+#define R_TILEGX_IMM16_X0_HW1_LAST_TLS_IE                                      \
+  102 /* X0 pipe last hword 1 IE off                                           \
+       */
+#define R_TILEGX_IMM16_X1_HW1_LAST_TLS_IE                                      \
+  103 /* X1 pipe last hword 1 IE off                                           \
+       */
 /* Relocs 104-105 are currently not defined.  */
 #define R_TILEGX_TLS_DTPMOD64 106       /* 64-bit ID of symbol's module */
 #define R_TILEGX_TLS_DTPOFF64 107       /* 64-bit offset in TLS block */

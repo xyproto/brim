@@ -491,13 +491,13 @@ typedef struct SValue {
   union {
     struct {
       int jtrue, jfalse;
-    };        /* forward jmps */
+    }; /* forward jmps */
     CValue c; /* constant, if VT_CONST */
   };
   union {
     struct {
       unsigned short cmp_op, cmp_r;
-    };               /* VT_CMP operation */
+    }; /* VT_CMP operation */
     struct Sym *sym; /* symbol, if (VT_SYM | VT_CONST), or if */
   }; /* result of unary() for an identifier. */
 
@@ -1039,15 +1039,16 @@ struct filespec {
 
 /* The current value can be: */
 #define VT_VALMASK 0x003f /* mask for value location, register or: */
-#define VT_CONST 0x0030   /* constant in vc (must be first non register value) \
-                           */
-#define VT_LLOCAL 0x0031  /* lvalue, offset on stack */
-#define VT_LOCAL 0x0032   /* offset on stack */
-#define VT_CMP 0x0033     /* the value is stored in processor flags (in vc) */
-#define VT_JMP 0x0034     /* value is the consequence of jmp true (even) */
-#define VT_JMPI 0x0035    /* value is the consequence of jmp false (odd) */
-#define VT_LVAL 0x0100    /* var is an lvalue */
-#define VT_SYM 0x0200     /* a symbol value is added */
+#define VT_CONST                                                               \
+  0x0030                 /* constant in vc (must be first non register value)  \
+                          */
+#define VT_LLOCAL 0x0031 /* lvalue, offset on stack */
+#define VT_LOCAL 0x0032  /* offset on stack */
+#define VT_CMP 0x0033    /* the value is stored in processor flags (in vc) */
+#define VT_JMP 0x0034    /* value is the consequence of jmp true (even) */
+#define VT_JMPI 0x0035   /* value is the consequence of jmp false (odd) */
+#define VT_LVAL 0x0100   /* var is an lvalue */
+#define VT_SYM 0x0200    /* a symbol value is added */
 #define VT_MUSTCAST                                                            \
   0x0C00 /* value must be casted to be correct (used for                       \
             char/short stored in integer registers) */

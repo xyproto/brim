@@ -117,7 +117,8 @@ ST_FUNC void expect(const char *msg) { brim_error("%s expected", msg); }
 #define TAL_DEBUG_PARAMS , const char *sfile, int sline
 #endif
 
-#define TOKSYM_TAL_SIZE (256 * 1024) /* allocator for TokenSym in table_ident  \
+#define TOKSYM_TAL_SIZE                                                        \
+  (256 * 1024)                       /* allocator for TokenSym in table_ident  \
                                       */
 #define TOKSTR_TAL_SIZE (256 * 1024) /* allocator for TokenString instances */
 

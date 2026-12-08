@@ -198,8 +198,9 @@ typedef struct _IMAGE_OPTIONAL_HEADER {
 #define IMAGE_DIRECTORY_ENTRY_ARCHITECTURE 7 /* Architecture Specific Data */
 #define IMAGE_DIRECTORY_ENTRY_GLOBALPTR 8    /* RVA of GP */
 #define IMAGE_DIRECTORY_ENTRY_TLS 9          /* TLS Directory */
-#define IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG 10 /* Load Configuration Directory   \
-                                              */
+#define IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG                                      \
+  10 /* Load Configuration Directory                                           \
+      */
 #define IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT                                     \
   11                                 /* Bound Import Directory in headers */
 #define IMAGE_DIRECTORY_ENTRY_IAT 12 /* Import Address Table */
