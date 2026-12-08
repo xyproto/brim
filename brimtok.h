@@ -222,6 +222,7 @@
      DEF(TOK_option, "option")
 
 /* builtin functions or variables */
+     DEF(TOK___brim_panic_bounds, "__brim_panic_bounds")
 #ifndef BRIM_ARM_EABI
      DEF(TOK_memcpy, "memcpy")
      DEF(TOK_memmove, "memmove")

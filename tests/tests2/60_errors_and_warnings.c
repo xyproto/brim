@@ -532,7 +532,7 @@ int bar(enum ee { a = 12, b = 34 } i, int(*f)(int i))
 int foo(struct xxx {int x[3];}*p)
 {
     printf("foo %d", sizeof *p);
-    return p->x[3];
+    return ((int *)p->x)[3];
 }
 #ifdef test_scope_2
 /* incompatible redefinition */

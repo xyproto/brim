@@ -1,5 +1,5 @@
 /*
- *  BRIM - Tiny C Compiler
+ *  Brim - a memory safer C, based on the Tiny C Compiler
  * 
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -29,7 +29,7 @@
 #include "brimtools.c"
 
 static const char help[] =
-    "Tiny C Compiler "BRIM_VERSION" - Copyright (C) 2001-2006 Fabrice Bellard\n"
+    "Brim "BRIM_VERSION" - based on Tiny C Compiler, Copyright (C) 2001-2006 Fabrice Bellard\n"
     "Usage: brim [options...] [-o outfile] [-c] infile(s)...\n"
     "       brim [options...] -run infile (or --) [arguments...]\n"
     "General options:\n"
@@ -92,7 +92,7 @@ static const char help[] =
     ;
 
 static const char help2[] =
-    "Tiny C Compiler "BRIM_VERSION" - More Options\n"
+    "Brim "BRIM_VERSION" - More Options\n"
     "Special options:\n"
     "  -P -P1                        with -E: no/alternative #line output\n"
     "  -dD -dM                       with -E: output #define directives\n"
@@ -127,6 +127,7 @@ static const char help2[] =
     "  gnu89-inline                  'extern inline' is like 'static inline'\n"
     "  asynchronous-unwind-tables    create eh_frame section [on]\n"
     "  test-coverage                 create code coverage code\n"
+    "  safe                          runtime safety checks [on]\n"
     "-m... target specific options:\n"
     "  ms-bitfields                  use MSVC bitfield layout\n"
 #ifdef BRIM_TARGET_ARM

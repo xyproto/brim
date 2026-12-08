@@ -74,6 +74,9 @@ ST_DATA int func_vc; /* stack address for implicit struct return storage */
 ST_DATA int func_ind; /* function start address */
 static int func_old;
 ST_DATA const char *funcname;
+static int addr_wanted;
+static Sym *panic_file_sym;
+static char panic_file_name[sizeof file->filename];
 ST_DATA CType int_type, func_old_type, char_type, char_pointer_type;
 static CString initstr;
 
@@ -404,6 +407,8 @@ ST_FUNC int brimgen_compile(BRIMState *s1)
     funcname = "";
     func_ind = -1;
     anon_sym = SYM_FIRST_ANOM;
+    panic_file_sym = NULL;
+    addr_wanted = 0;
     nocode_wanted = DATA_ONLY_WANTED; /* no code outside of functions */
     debug_modes = (s1->do_debug ? 1 : 0) | s1->test_coverage << 1;
     global_expr = 0;
@@ -1171,6 +1176,103 @@ ST_FUNC Sym *external_helper_sym(int v)
 ST_FUNC void vpush_helper_func(int v)
 {
     vpushsym(&func_old_type, external_helper_sym(v));
+}
+
+static void vpush_panic_file(void)
+{
+    const char *f = file->filename;
+    int len = strlen(f) + 1;
+    if (!panic_file_sym || strcmp(f, panic_file_name)) {
+        Section *sec = rodata_section;
+        unsigned long ofs = sec->data_offset;
+        memcpy(section_ptr_add(sec, len), f, len);
+        panic_file_sym = global_identifier_push(anon_sym++, char_pointer_type.t | VT_STATIC, 0);
+        panic_file_sym->type.ref = char_pointer_type.ref;
+        put_extern_sym(panic_file_sym, sec, ofs, len);
+        pstrcpy(panic_file_name, sizeof panic_file_name, f);
+    }
+    vpushsym(&char_pointer_type, panic_file_sym);
+}
+
+static void gen_panic_unless(int helper, int nargs)
+{
+    int a, i, n;
+    SValue *saved;
+
+    a = gvtst(0, 0);
+    if (!nocode_wanted) {
+        n = vtop - vstack + 1;
+        saved = brim_malloc(n * sizeof *saved);
+        memcpy(saved, vstack, n * sizeof *saved);
+        vpush_helper_func(helper);
+        vpush_panic_file();
+        vpushi(file->line_num);
+        for (i = nargs; i > 0; i--)
+            vpushv(&saved[n - i]);
+        gfunc_call(nargs + 2);
+        vtop = vstack + n - 1;
+        memcpy(vstack, saved, n * sizeof *saved);
+        brim_free(saved);
+    }
+    while (nargs--)
+        vpop();
+    gsym(a);
+}
+
+static int runtime_checks(void)
+{
+    return !nocode_wanted && !brim_state->unsafe
+#ifdef CONFIG_BRIM_BCHECK
+        && !brim_state->do_bounds_check
+#endif
+        ;
+}
+
+static void gen_index_check(int addr_only)
+{
+    CType *at;
+    int align;
+    uint64_t lim, idx;
+
+    if (vtop->type.t & (VT_ARRAY | VT_VLA))
+        vswap();
+    at = &vtop[-1].type;
+    if (!(at->t & (VT_ARRAY | VT_VLA)) || !is_integer_btype(vtop->type.t & VT_BTYPE))
+        return;
+    if (at->t & VT_VLA) {
+        if (!runtime_checks())
+            return;
+        gen_cast_s(VT_SIZE_T);
+        gv(RC_INT);
+        vdup();
+        vpush_type_size(at, &align);
+        vpush_type_size(pointed_type(at), &align);
+        gen_op(TOK_UDIV);
+        gen_cast_s(VT_SIZE_T);
+    } else {
+        if (at->ref->c < 0 || at->ref->a.flexible || NOEVAL_WANTED)
+            return;
+        lim = at->ref->c;
+        if ((vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST) {
+            idx = vtop->c.i;
+            if (!(vtop->type.t & VT_UNSIGNED) && (int64_t)idx < 0)
+                brim_error("array index %lld is negative", (long long)idx);
+            if (idx >= lim + addr_only)
+                brim_error("array index %llu is past the end of an array of %d elements",
+                           (unsigned long long)idx, at->ref->c);
+            return;
+        }
+        if (!runtime_checks())
+            return;
+        gen_cast_s(VT_SIZE_T);
+        gv(RC_INT);
+        vdup();
+        vpushs(lim);
+    }
+    vpushv(vtop - 1);
+    vpushv(vtop - 1);
+    gen_op(addr_only ? TOK_ULE : TOK_ULT);
+    gen_panic_unless(TOK___brim_panic_bounds, 2);
 }
 
 /* Merge symbol attributes.  */
@@ -4654,6 +4756,7 @@ do_decl:
         } else {
             c = 0;
             flexible = 0;
+            ss = NULL;
             while (tok != '}') {
                 if (!parse_btype(&btype, &ad1, 0)) {
                     if (tok == TOK_STATIC_ASSERT) {
@@ -4760,6 +4863,9 @@ do_decl:
                 skip(';');
             }
             skip('}');
+            if (ss && (ss->type.t & VT_ARRAY) && !(ss->type.t & VT_VLA)
+                && ss->type.ref->c >= 0 && ss->type.ref->c <= 1)
+                ss->type.ref->a.flexible = 1;
 	    parse_attribute(&ad);
             if (ad.cleanup_func) {
                 brim_warning("attribute '__cleanup__' ignored on type");
@@ -5679,10 +5785,12 @@ static void parse_atomic(int atok)
 
 ST_FUNC void unary(void)
 {
-    int n, t, align, size, r;
+    int n, t, align, size, r, want_addr = addr_wanted;
     CType type;
     Sym *s;
     AttributeDef ad;
+
+    addr_wanted = 0;
 
     /* generate line number info */
     if (debug_modes)
@@ -5832,6 +5940,7 @@ ST_FUNC void unary(void)
         break;
     case '&':
         next();
+        addr_wanted = 1;
         unary();
         /* functions names must be treated as function pointers,
            except for unary '&' and sizeof. Since we consider that
@@ -6287,9 +6396,11 @@ special_math_val:
         } else if (tok == '[') {
             next();
             gexpr();
+            skip(']');
+            gen_index_check(want_addr && tok != '[' && tok != '.' && tok != TOK_ARROW
+                            && tok != '(' && tok != TOK_INC && tok != TOK_DEC);
             gen_op('+');
             indir();
-            skip(']');
         } else if (tok == '(') {
             SValue ret;
             Sym *sa;

@@ -3005,8 +3005,8 @@ void c99_vla_test_1(int size1, int size2)
 
     printf("Test C99 VLA 5 (bounds checking (might be disabled)): ");
     if (bad_ptr = bounds_checking_is_enabled()) {
-        int *t1 = &tab1[size1 * size2 - 1][3];
-        int *t2 = &tab2[9][3];
+        int *t1 = tab1[size1 * size2 - 1] + 3;
+        int *t2 = tab2[9] + 3;
         printf("%s ", bad_ptr == t1 ? "PASSED" : "FAILED");
         printf("%s ", bad_ptr == t2 ? "PASSED" : "FAILED");
 
@@ -3016,12 +3016,12 @@ void c99_vla_test_1(int size1, int size2)
         printf("%s ", bad_ptr == c2 ? "PASSED" : "FAILED");
 
         int *i1 = tab1[-1];
-        int *i2 = tab2[-1];
+        int *i2 = tab2[0] - 2;
         printf("%s ", bad_ptr == i1 ? "PASSED" : "FAILED");
         printf("%s ", bad_ptr == i2 ? "PASSED" : "FAILED");
 
         int *x1 = tab1[size1 * size2 + 1];
-        int *x2 = tab2[10 + 1];
+        int *x2 = tab2[0] + 22;
         printf("%s ", bad_ptr == x1 ? "PASSED" : "FAILED");
         printf("%s ", bad_ptr == x2 ? "PASSED" : "FAILED");
     } else {

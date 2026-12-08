@@ -1,0 +1,22 @@
+[test_past_end]
+159_bounds_errors.c:3: error: array index 3 is past the end of an array of 3 elements
+
+[test_negative]
+159_bounds_errors.c:7: error: array index -1 is negative
+
+[test_address_past_end]
+159_bounds_errors.c:11: error: array index 4 is past the end of an array of 3 elements
+
+[test_inner_dimension]
+159_bounds_errors.c:15: error: array index 3 is past the end of an array of 3 elements
+
+[test_reversed]
+159_bounds_errors.c:19: error: array index 3 is past the end of an array of 3 elements
+
+[test_member]
+159_bounds_errors.c:23: error: array index 4 is past the end of an array of 4 elements
+
+[test_static_init]
+159_bounds_errors.c:27: error: array index 4 is past the end of an array of 3 elements
+
+[test_valid]
