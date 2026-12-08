@@ -428,12 +428,11 @@ ETAGS : ; etags $(TAGFILES)
 # create release tarball from *current* git branch (converting build-brim.bat to CRLF)
 BRIM-VERSION = brim-$(VERSION)
 tar:
-	mkdir -p $(BRIM-VERSION)
-	( cd $(BRIM-VERSION) && git --git-dir ../.git checkout -f )
-	sed 's,\(.*\),\1\r,g' win32/build-brim.bat > $(BRIM-VERSION)/win32/build-brim.bat
+	rm -rf $(BRIM-VERSION)
+	git -C $(TOPSRC) archive --prefix=$(BRIM-VERSION)/ HEAD | tar x
+	git -C $(TOPSRC) show HEAD:win32/build-brim.bat | sed 's,$$,\r,' > $(BRIM-VERSION)/win32/build-brim.bat
 	tar cjf $(BRIM-VERSION).tar.bz2 $(BRIM-VERSION)
 	rm -rf $(BRIM-VERSION)
-	git reset
 
 config.mak:
 	$(if $(wildcard $@),,@echo "Please run ./configure." && exit 1)
