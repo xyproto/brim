@@ -1,5 +1,5 @@
 /*
- *  TCC - Tiny C Compiler
+ *  BRIM - Tiny C Compiler
  *
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -18,8 +18,8 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-#ifndef _TCC_H
-#define _TCC_H
+#ifndef _BRIM_H
+#define _BRIM_H
 
 #define _GNU_SOURCE
 #define _DARWIN_C_SOURCE
@@ -42,7 +42,7 @@
 #ifndef _WIN32
 # include <unistd.h>
 # include <sys/time.h>
-# ifndef CONFIG_TCC_STATIC
+# ifndef CONFIG_BRIM_STATIC
 #  include <dlfcn.h>
 # endif
 /* XXX: need to define this to use them in non ISOC99 context */
@@ -74,9 +74,9 @@ extern long double strtold (const char *__nptr, char **__endptr);
   /* some compilers don't know ldexpl and windows doesn't have long doubles anyway */
 # undef ldexpl
 # define ldexpl ldexp
-# ifdef LIBTCC_AS_DLL
-#  define LIBTCCAPI __declspec(dllexport)
-#  define PUB_FUNC LIBTCCAPI
+# ifdef LIBBRIM_AS_DLL
+#  define LIBBRIMAPI __declspec(dllexport)
+#  define PUB_FUNC LIBBRIMAPI
 # endif
 # ifdef _MSC_VER
 #  pragma warning (disable : 4244)  // conversion from 'uint64_t' to 'int', possible loss of data
@@ -152,65 +152,65 @@ extern long double strtold (const char *__nptr, char **__endptr);
 /* #define ASM_DEBUG */
 
 /* target selection */
-/* #define TCC_TARGET_I386   *//* i386 code generator */
-/* #define TCC_TARGET_X86_64 *//* x86-64 code generator */
-/* #define TCC_TARGET_ARM    *//* ARMv4 code generator */
-/* #define TCC_TARGET_ARM64  *//* ARMv8 code generator */
-/* #define TCC_TARGET_C67    *//* TMS320C67xx code generator */
-/* #define TCC_TARGET_RISCV64 *//* risc-v code generator */
+/* #define BRIM_TARGET_I386   *//* i386 code generator */
+/* #define BRIM_TARGET_X86_64 *//* x86-64 code generator */
+/* #define BRIM_TARGET_ARM    *//* ARMv4 code generator */
+/* #define BRIM_TARGET_ARM64  *//* ARMv8 code generator */
+/* #define BRIM_TARGET_C67    *//* TMS320C67xx code generator */
+/* #define BRIM_TARGET_RISCV64 *//* risc-v code generator */
 
 /* default target is I386 */
-#if !defined(TCC_TARGET_I386) && !defined(TCC_TARGET_ARM) && \
-    !defined(TCC_TARGET_ARM64) && !defined(TCC_TARGET_C67) && \
-    !defined(TCC_TARGET_X86_64) && !defined(TCC_TARGET_RISCV64)
+#if !defined(BRIM_TARGET_I386) && !defined(BRIM_TARGET_ARM) && \
+    !defined(BRIM_TARGET_ARM64) && !defined(BRIM_TARGET_C67) && \
+    !defined(BRIM_TARGET_X86_64) && !defined(BRIM_TARGET_RISCV64)
 # if defined __x86_64__
-#  define TCC_TARGET_X86_64
+#  define BRIM_TARGET_X86_64
 # elif defined __arm__
-#  define TCC_TARGET_ARM
-#  define TCC_ARM_EABI
-#  define TCC_ARM_VFP
-#  define TCC_ARM_HARDFLOAT
+#  define BRIM_TARGET_ARM
+#  define BRIM_ARM_EABI
+#  define BRIM_ARM_VFP
+#  define BRIM_ARM_HARDFLOAT
 # elif defined __aarch64__
-#  define TCC_TARGET_ARM64
+#  define BRIM_TARGET_ARM64
 # elif defined __riscv
-#  define TCC_TARGET_RISCV64
+#  define BRIM_TARGET_RISCV64
 # else
-#  define TCC_TARGET_I386
+#  define BRIM_TARGET_I386
 # endif
 # ifdef _WIN32
-#  define TCC_TARGET_PE 1
+#  define BRIM_TARGET_PE 1
 # endif
 # ifdef __APPLE__
-#  define TCC_TARGET_MACHO 1
+#  define BRIM_TARGET_MACHO 1
 # endif
 #endif
 
 /* only native compiler supports -run */
-#if defined _WIN32 == defined TCC_TARGET_PE \
-    && defined __APPLE__ == defined TCC_TARGET_MACHO
-# if defined __i386__ && defined TCC_TARGET_I386
-#  define TCC_IS_NATIVE
-# elif defined __x86_64__ && defined TCC_TARGET_X86_64
-#  define TCC_IS_NATIVE
-# elif defined __arm__ && defined TCC_TARGET_ARM
-#  define TCC_IS_NATIVE
-# elif defined __aarch64__ && defined TCC_TARGET_ARM64
-#  define TCC_IS_NATIVE
-# elif defined __riscv && defined __LP64__ && defined TCC_TARGET_RISCV64
-#  define TCC_IS_NATIVE
+#if defined _WIN32 == defined BRIM_TARGET_PE \
+    && defined __APPLE__ == defined BRIM_TARGET_MACHO
+# if defined __i386__ && defined BRIM_TARGET_I386
+#  define BRIM_IS_NATIVE
+# elif defined __x86_64__ && defined BRIM_TARGET_X86_64
+#  define BRIM_IS_NATIVE
+# elif defined __arm__ && defined BRIM_TARGET_ARM
+#  define BRIM_IS_NATIVE
+# elif defined __aarch64__ && defined BRIM_TARGET_ARM64
+#  define BRIM_IS_NATIVE
+# elif defined __riscv && defined __LP64__ && defined BRIM_TARGET_RISCV64
+#  define BRIM_IS_NATIVE
 # endif
 #endif
 
-#if defined CONFIG_TCC_BACKTRACE && CONFIG_TCC_BACKTRACE==0
-# undef CONFIG_TCC_BACKTRACE
+#if defined CONFIG_BRIM_BACKTRACE && CONFIG_BRIM_BACKTRACE==0
+# undef CONFIG_BRIM_BACKTRACE
 #else
-# define CONFIG_TCC_BACKTRACE 1 /* enable builtin stack backtraces */
+# define CONFIG_BRIM_BACKTRACE 1 /* enable builtin stack backtraces */
 #endif
 
-#if defined CONFIG_TCC_BCHECK && CONFIG_TCC_BCHECK==0
-#  undef CONFIG_TCC_BCHECK
+#if defined CONFIG_BRIM_BCHECK && CONFIG_BRIM_BCHECK==0
+#  undef CONFIG_BRIM_BCHECK
 #else
-#  define CONFIG_TCC_BCHECK 1 /* enable bound checking code */
+#  define CONFIG_BRIM_BCHECK 1 /* enable bound checking code */
 #endif
 
 #if defined CONFIG_NEW_MACHO && CONFIG_NEW_MACHO==0
@@ -224,30 +224,30 @@ extern long double strtold (const char *__nptr, char **__endptr);
     || defined TARGETOS_NetBSD \
     || defined TARGETOS_FreeBSD_kernel
 # define TARGETOS_BSD 1
-#elif !(defined TCC_TARGET_PE || defined TCC_TARGET_MACHO)
-# define TARGETOS_Linux 1 /* for tccdefs_.h */
+#elif !(defined BRIM_TARGET_PE || defined BRIM_TARGET_MACHO)
+# define TARGETOS_Linux 1 /* for brimdefs_.h */
 #endif
 
-#if defined TCC_TARGET_PE || defined TCC_TARGET_MACHO
+#if defined BRIM_TARGET_PE || defined BRIM_TARGET_MACHO
 # define ELF_OBJ_ONLY /* create elf .o but native executables */
 #else
-# define TCC_TARGET_UNIX 1
+# define BRIM_TARGET_UNIX 1
 #endif
 
 /* No ten-byte long doubles on window and macos except in
    cross-compilers made by a mingw-GCC */
-#if defined TCC_TARGET_PE \
-    || (defined TCC_TARGET_MACHO && defined TCC_TARGET_ARM64)
-# define TCC_USING_DOUBLE_FOR_LDOUBLE 1
+#if defined BRIM_TARGET_PE \
+    || (defined BRIM_TARGET_MACHO && defined BRIM_TARGET_ARM64)
+# define BRIM_USING_DOUBLE_FOR_LDOUBLE 1
 #endif
 
-#ifdef CONFIG_TCC_PIE
-# define CONFIG_TCC_PIC 1
+#ifdef CONFIG_BRIM_PIE
+# define CONFIG_BRIM_PIC 1
 #endif
 
-/* support using libtcc from threads */
-#ifndef CONFIG_TCC_SEMLOCK
-# define CONFIG_TCC_SEMLOCK 1
+/* support using libbrim from threads */
+#ifndef CONFIG_BRIM_SEMLOCK
+# define CONFIG_BRIM_SEMLOCK 1
 #endif
 
 /* ------------ path configuration ------------ */
@@ -256,8 +256,8 @@ extern long double strtold (const char *__nptr, char **__endptr);
 # define CONFIG_SYSROOT ""
 #endif
 
-#if !defined CONFIG_TCCDIR && !defined _WIN32
-# define CONFIG_TCCDIR "/usr/local/lib/tcc"
+#if !defined CONFIG_BRIMDIR && !defined _WIN32
+# define CONFIG_BRIMDIR "/usr/local/lib/brim"
 #endif
 
 #ifdef CONFIG_TRIPLET
@@ -269,75 +269,75 @@ extern long double strtold (const char *__nptr, char **__endptr);
 #endif
 
 /* path to find crt1.o, crti.o and crtn.o */
-#ifndef CONFIG_TCC_CRTPREFIX
-# define CONFIG_TCC_CRTPREFIX \
+#ifndef CONFIG_BRIM_CRTPREFIX
+# define CONFIG_BRIM_CRTPREFIX \
     USE_TRIPLET(CONFIG_SYSROOT "/usr/lib")
 #endif
 
-/* Below: {B} is substituted by CONFIG_TCCDIR (rsp. -B option) */
+/* Below: {B} is substituted by CONFIG_BRIMDIR (rsp. -B option) */
 
 /* system include paths */
-#ifndef CONFIG_TCC_SYSINCLUDEPATHS
-# if defined TCC_TARGET_PE || defined _WIN32
-#  define CONFIG_TCC_SYSINCLUDEPATHS \
+#ifndef CONFIG_BRIM_SYSINCLUDEPATHS
+# if defined BRIM_TARGET_PE || defined _WIN32
+#  define CONFIG_BRIM_SYSINCLUDEPATHS \
     "{B}/include" PATHSEP "{B}/include/winapi"
 # else
-#  define CONFIG_TCC_SYSINCLUDEPATHS \
+#  define CONFIG_BRIM_SYSINCLUDEPATHS \
     "{B}/include" PATHSEP ALSO_TRIPLET(CONFIG_SYSROOT "/usr/include")
 # endif
 #endif
 
 /* library search paths */
-#ifndef CONFIG_TCC_LIBPATHS
-# if defined TCC_TARGET_PE || defined _WIN32
-#  define CONFIG_TCC_LIBPATHS \
+#ifndef CONFIG_BRIM_LIBPATHS
+# if defined BRIM_TARGET_PE || defined _WIN32
+#  define CONFIG_BRIM_LIBPATHS \
     "{B}/lib"
 # else
-#  define CONFIG_TCC_LIBPATHS \
+#  define CONFIG_BRIM_LIBPATHS \
     "{B}" PATHSEP ALSO_TRIPLET(CONFIG_SYSROOT "/usr/lib")
 # endif
 #endif
 
 /* name of ELF interpreter */
-#ifndef CONFIG_TCC_ELFINTERP
+#ifndef CONFIG_BRIM_ELFINTERP
 # if defined __GNU__
-#  define CONFIG_TCC_ELFINTERP "/lib/ld.so"
-# elif defined(TCC_TARGET_PE)
-#  define CONFIG_TCC_ELFINTERP "-"
-# elif defined TCC_TARGET_ARM64
-#  define CONFIG_TCC_ELFINTERP "/lib/ld-linux-aarch64.so.1"
-# elif defined(TCC_TARGET_X86_64)
-#  define CONFIG_TCC_ELFINTERP "/lib64/ld-linux-x86-64.so.2"
-# elif defined(TCC_TARGET_RISCV64)
-#  define CONFIG_TCC_ELFINTERP "/lib/ld-linux-riscv64-lp64d.so.1"
-# elif defined(TCC_TARGET_ARM)
-#  define CONFIG_TCC_ELFINTERP "/lib/ld-linux.so.3"
-#  define CONFIG_TCC_ELFINTERP_ARMHF "/lib/ld-linux-armhf.so.3"
+#  define CONFIG_BRIM_ELFINTERP "/lib/ld.so"
+# elif defined(BRIM_TARGET_PE)
+#  define CONFIG_BRIM_ELFINTERP "-"
+# elif defined BRIM_TARGET_ARM64
+#  define CONFIG_BRIM_ELFINTERP "/lib/ld-linux-aarch64.so.1"
+# elif defined(BRIM_TARGET_X86_64)
+#  define CONFIG_BRIM_ELFINTERP "/lib64/ld-linux-x86-64.so.2"
+# elif defined(BRIM_TARGET_RISCV64)
+#  define CONFIG_BRIM_ELFINTERP "/lib/ld-linux-riscv64-lp64d.so.1"
+# elif defined(BRIM_TARGET_ARM)
+#  define CONFIG_BRIM_ELFINTERP "/lib/ld-linux.so.3"
+#  define CONFIG_BRIM_ELFINTERP_ARMHF "/lib/ld-linux-armhf.so.3"
 # else
-#  define CONFIG_TCC_ELFINTERP "/lib/ld-linux.so.2"
+#  define CONFIG_BRIM_ELFINTERP "/lib/ld-linux.so.2"
 # endif
 #endif
 
-/* (target specific) libtcc1.a */
-#ifndef TCC_LIBTCC1
-# define TCC_LIBTCC1 "libtcc1.a"
+/* (target specific) libbrim1.a */
+#ifndef BRIM_LIBBRIM1
+# define BRIM_LIBBRIM1 "libbrim1.a"
 #endif
 
-/* <cross-prefix-to->libtcc1.a */
-#ifndef CONFIG_TCC_CROSSPREFIX
-# define CONFIG_TCC_CROSSPREFIX ""
+/* <cross-prefix-to->libbrim1.a */
+#ifndef CONFIG_BRIM_CROSSPREFIX
+# define CONFIG_BRIM_CROSSPREFIX ""
 #endif
 
 /* -------------------------------------------- */
 
-#include "libtcc.h"
+#include "libbrim.h"
 #include "elf.h"
 #include "stab.h"
 #include "dwarf.h"
 
 /* -------------------------------------------- */
 
-#ifndef PUB_FUNC /* functions used by tcc.c but not in libtcc.h */
+#ifndef PUB_FUNC /* functions used by brim.c but not in libbrim.h */
 # define PUB_FUNC
 #endif
 
@@ -355,7 +355,7 @@ extern long double strtold (const char *__nptr, char **__endptr);
 #define ST_DATA extern
 #endif
 
-#ifdef TCC_PROFILE /* profile all functions */
+#ifdef BRIM_PROFILE /* profile all functions */
 # define static
 # define inline
 #endif
@@ -364,26 +364,26 @@ extern long double strtold (const char *__nptr, char **__endptr);
 /* include the target specific definitions */
 
 #define TARGET_DEFS_ONLY
-#ifdef TCC_TARGET_I386
+#ifdef BRIM_TARGET_I386
 # include "i386-gen.c"
 # include "i386-link.c"
-#elif defined TCC_TARGET_X86_64
+#elif defined BRIM_TARGET_X86_64
 # include "x86_64-gen.c"
 # include "x86_64-link.c"
-#elif defined TCC_TARGET_ARM
+#elif defined BRIM_TARGET_ARM
 # include "arm-gen.c"
 # include "arm-link.c"
 # include "arm-asm.c"
-#elif defined TCC_TARGET_ARM64
+#elif defined BRIM_TARGET_ARM64
 # include "arm64-gen.c"
 # include "arm64-link.c"
 # include "arm64-asm.c"
-#elif defined TCC_TARGET_C67
-# define TCC_TARGET_COFF
+#elif defined BRIM_TARGET_C67
+# define BRIM_TARGET_COFF
 # include "coff.h"
 # include "c67-gen.c"
 # include "c67-link.c"
-#elif defined(TCC_TARGET_RISCV64)
+#elif defined(BRIM_TARGET_RISCV64)
 # include "riscv64-gen.c"
 # include "riscv64-link.c"
 # include "riscv64-asm.c"
@@ -413,7 +413,7 @@ extern long double strtold (const char *__nptr, char **__endptr);
 #define addr_t ElfW(Addr)
 #define ElfSym ElfW(Sym)
 
-#if PTR_SIZE == 8 && !defined TCC_TARGET_PE
+#if PTR_SIZE == 8 && !defined BRIM_TARGET_PE
 # define LONG_SIZE 8
 #else
 # define LONG_SIZE 4
@@ -444,7 +444,7 @@ typedef struct TokenSym {
     char str[1];
 } TokenSym;
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 typedef unsigned short nwchar_t;
 #else
 typedef int nwchar_t;
@@ -565,7 +565,7 @@ typedef struct Section {
     unsigned long data_offset; /* current data offset */
     unsigned char *data;       /* section data */
     unsigned long data_allocated; /* used for realloc() handling */
-    TCCState *s1;
+    BRIMState *s1;
     int sh_name;             /* elf section name (only used during output) */
     int sh_num;              /* elf section number */
     int sh_type;             /* elf section type */
@@ -637,7 +637,7 @@ typedef struct BufferedFile {
     int fd;
     struct BufferedFile *prev;
     int line_num;    /* current line number - here to simplify code */
-    int line_ref;    /* tcc -E: last printed line */
+    int line_ref;    /* brim -E: last printed line */
     int ifndef_macro;  /* #ifndef macro / #endif search */
     int ifndef_macro_saved; /* saved ifndef_macro */
     int *ifdef_stack_ptr; /* ifdef_stack value at the start of the file */
@@ -696,7 +696,7 @@ typedef struct CachedInclude {
 
 #define CACHED_INCLUDES_HASH_SIZE 32
 
-#ifdef CONFIG_TCC_ASM
+#ifdef CONFIG_BRIM_ASM
 typedef struct ExprValue {
     uint64_t v;
     Sym *sym;
@@ -727,12 +727,12 @@ struct sym_attr {
     int plt_sym;
     int dyn_index;
     unsigned char linker_sym:1;
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
     unsigned char plt_thumb_stub:1;
 #endif
 };
 
-struct TCCState {
+struct BRIMState {
     unsigned char verbose; /* if true, display some information during compilation */
     unsigned char nostdinc; /* if true, no standard headers are added */
     unsigned char nostdlib; /* if true, no standard libraries are added */
@@ -767,7 +767,7 @@ struct TCCState {
     unsigned char warn_implicit_function_declaration;
     unsigned char warn_discarded_qualifiers;
     #define WARN_ON  1 /* warning is on (-Woption) */
-    unsigned char warn_num; /* temp var for tcc_warning_c() */
+    unsigned char warn_num; /* temp var for brim_warning_c() */
 
     unsigned char option_r; /* option -r */
     unsigned char do_bench; /* option -bench */
@@ -780,7 +780,7 @@ struct TCCState {
     unsigned char do_debug;
     unsigned char dwarf;
     unsigned char do_backtrace;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
     /* compile with built-in memory and bounds checker */
     unsigned char do_bounds_check;
 #endif
@@ -789,26 +789,26 @@ struct TCCState {
     /* use GNU C extensions */
     unsigned char gnu_ext;
     /* use TinyCC extensions */
-    unsigned char tcc_ext;
+    unsigned char brim_ext;
 
     unsigned char dflag; /* -dX value */
     unsigned char Pflag; /* -P switch (LINE_MACRO_OUTPUT_FORMAT) */
 
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
     unsigned char nosse; /* For -mno-sse support. */
 #endif
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
     unsigned char float_abi; /* float ABI of the generated code*/
 #endif
 
     unsigned char has_text_addr;
     addr_t text_addr; /* address of text section */
     unsigned section_align; /* section alignment */
-#ifdef TCC_TARGET_I386
+#ifdef BRIM_TARGET_I386
     int seg_size; /* 32. Can be 16 with i386 assembler (.code16) */
 #endif
 
-    char *tcc_lib_path; /* CONFIG_TCCDIR or -B option */
+    char *brim_lib_path; /* CONFIG_BRIMDIR or -B option */
     char *soname; /* as specified on the command line (-soname) */
     char *rpath; /* as specified on the command line (-Wl,-rpath=) */
     char *elfint; /* -Wl,-I... on command line */
@@ -817,9 +817,9 @@ struct TCCState {
     char *fini_symbol; /* symbols to call at unload-time (not used currently) */
     char *mapfile; /* create a mapfile (not used currently) */
 
-    /* output type, see TCC_OUTPUT_XXX */
+    /* output type, see BRIM_OUTPUT_XXX */
     int output_type;
-    /* output format, see TCC_OUTPUT_FORMAT_xxx */
+    /* output format, see BRIM_OUTPUT_FORMAT_xxx */
     int output_format;
     /* nth test to run with -dt -run */
     int run_test;
@@ -896,7 +896,7 @@ struct TCCState {
     Section *text_section, *data_section, *rodata_section, *bss_section;
     Section *common_section;
     Section *cur_text_section; /* current section where function code is generated */
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
     /* bound check related sections */
     Section *bounds_section; /* contains global data bound description */
     Section *lbounds_section; /* contains local data bound description */
@@ -925,7 +925,7 @@ struct TCCState {
     /* test coverage */
     Section *tcov_section;
     /* debug state */
-    struct _tccdbg *dState;
+    struct _brimdbg *dState;
 
     /* extra attributes (eg. GOT/PLT value) for symtab symbols */
     struct sym_attr *sym_attrs;
@@ -937,12 +937,12 @@ struct TCCState {
     addr_t tls_start, tls_end;
     int seen_execstack;
 
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     struct pcrel_hi { addr_t addr, val; } **pcrel_hi_entries;
     int nb_pcrel_hi_entries;
 #endif
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     /* PE info */
     int pe_subsystem;
     unsigned pe_characteristics;
@@ -950,7 +950,7 @@ struct TCCState {
     unsigned pe_file_align;
     unsigned pe_stack_size;
     addr_t pe_imagebase;
-# if defined(TCC_TARGET_X86_64) || defined(TCC_TARGET_ARM64)
+# if defined(BRIM_TARGET_X86_64) || defined(BRIM_TARGET_ARM64)
     Section *uw_pdata;
     int uw_sym;
     int uw_xsym;
@@ -958,7 +958,7 @@ struct TCCState {
 # endif
 #endif
 
-#if defined TCC_TARGET_MACHO
+#if defined BRIM_TARGET_MACHO
     char *install_name;
     uint32_t compatibility_version;
     uint32_t current_version;
@@ -974,22 +974,22 @@ struct TCCState {
     Section *verneed_section;
 #endif
 
-#ifdef TCC_IS_NATIVE
-    const char *run_main; /* entry for tcc_run() */
+#ifdef BRIM_IS_NATIVE
+    const char *run_main; /* entry for brim_run() */
     void *run_ptr; /* runtime_memory */
     unsigned run_size; /* size of runtime_memory  */
     const char *run_stdin; /* custom stdin file for run_main */
 #ifdef _WIN64
     void *run_function_table; /* unwind data */
 #endif
-    struct TCCState *next;
+    struct BRIMState *next;
     struct rt_context *rc; /* pointer to backtrace info block */
-    void *run_lj, *run_jb; /* sj/lj for tcc_setjmp()/tcc_run() */
-    TCCBtFunc *bt_func;
+    void *run_lj, *run_jb; /* sj/lj for brim_setjmp()/brim_run() */
+    BRIMBtFunc *bt_func;
     void *bt_data;
 #endif
 
-#ifdef CONFIG_TCC_BACKTRACE
+#ifdef CONFIG_BRIM_BACKTRACE
     int rt_num_callers;
 #endif
 
@@ -999,13 +999,13 @@ struct TCCState {
     unsigned int total_bytes;
     unsigned int total_output[4];
 
-    /* used by tcc_load_ldscript */
+    /* used by brim_load_ldscript */
     unsigned char *ld_p; /* text pointer */
 
     /* for warnings/errors for object files */
     const char *current_filename;
 
-    /* used by main and tcc_parse_args only */
+    /* used by main and brim_parse_args only */
     struct filespec **files; /* files seen on command line */
     int nb_files; /* number thereof */
     int nb_libraries; /* number of libs thereof */
@@ -1097,7 +1097,7 @@ struct filespec {
 #define VT_STORAGE (VT_EXTERN | VT_STATIC | VT_TYPEDEF | VT_INLINE | VT_TLS)
 #define VT_TYPE (~(VT_STORAGE|VT_STRUCT_MASK))
 
-/* symbol was created by tccasm.c first */
+/* symbol was created by brimasm.c first */
 #define VT_ASM (VT_VOID | 4 << VT_STRUCT_SHIFT)
 #define VT_ASM_FUNC (VT_VOID | 5 << VT_STRUCT_SHIFT)
 #define IS_ASM_SYM(sym) (((sym)->type.t & ((VT_BTYPE|VT_STRUCT_MASK) & ~(1<<VT_STRUCT_SHIFT))) == VT_ASM)
@@ -1198,62 +1198,62 @@ struct filespec {
 /* all identifiers and strings have token above that */
 #define TOK_IDENT 256
 
-enum tcc_token {
+enum brim_token {
     TOK_LAST = TOK_IDENT - 1
 #define DEF(id, str) ,id
-#include "tcctok.h"
+#include "brimtok.h"
 #undef DEF
 };
 
 /* keywords: tok >= TOK_IDENT && tok < TOK_UIDENT */
 #define TOK_UIDENT TOK_DEFINE
 
-/* ------------ libtcc.c ------------ */
+/* ------------ libbrim.c ------------ */
 
-ST_DATA struct TCCState *tcc_state;
+ST_DATA struct BRIMState *brim_state;
 ST_DATA void** stk_data;
 ST_DATA int nb_stk_data;
 ST_DATA int g_debug;
 
-/* public functions currently used by the tcc main function */
+/* public functions currently used by the brim main function */
 ST_FUNC char *pstrcpy(char *buf, size_t buf_size, const char *s);
 ST_FUNC char *pstrcat(char *buf, size_t buf_size, const char *s);
 ST_FUNC char *pstrncpy(char *out, size_t buf_size, const char *s, size_t num);
-PUB_FUNC char *tcc_basename(const char *name);
-PUB_FUNC char *tcc_fileextension (const char *name);
+PUB_FUNC char *brim_basename(const char *name);
+PUB_FUNC char *brim_fileextension (const char *name);
 
 /* all allocations - even MEM_DEBUG - use these */
-PUB_FUNC void tcc_free(void *ptr);
-PUB_FUNC void *tcc_malloc(unsigned long size);
-PUB_FUNC void *tcc_mallocz(unsigned long size);
-PUB_FUNC void *tcc_realloc(void *ptr, unsigned long size);
-PUB_FUNC char *tcc_strdup(const char *str);
+PUB_FUNC void brim_free(void *ptr);
+PUB_FUNC void *brim_malloc(unsigned long size);
+PUB_FUNC void *brim_mallocz(unsigned long size);
+PUB_FUNC void *brim_realloc(void *ptr, unsigned long size);
+PUB_FUNC char *brim_strdup(const char *str);
 
 #ifdef MEM_DEBUG
-#define tcc_free(ptr)           tcc_free_debug(ptr)
-#define tcc_malloc(size)        tcc_malloc_debug(size, __FILE__, __LINE__)
-#define tcc_mallocz(size)       tcc_mallocz_debug(size, __FILE__, __LINE__)
-#define tcc_realloc(ptr,size)   tcc_realloc_debug(ptr, size, __FILE__, __LINE__)
-#define tcc_strdup(str)         tcc_strdup_debug(str, __FILE__, __LINE__)
-PUB_FUNC void tcc_free_debug(void *ptr);
-PUB_FUNC void *tcc_malloc_debug(unsigned long size, const char *file, int line);
-PUB_FUNC void *tcc_mallocz_debug(unsigned long size, const char *file, int line);
-PUB_FUNC void *tcc_realloc_debug(void *ptr, unsigned long size, const char *file, int line);
-PUB_FUNC char *tcc_strdup_debug(const char *str, const char *file, int line);
+#define brim_free(ptr)           brim_free_debug(ptr)
+#define brim_malloc(size)        brim_malloc_debug(size, __FILE__, __LINE__)
+#define brim_mallocz(size)       brim_mallocz_debug(size, __FILE__, __LINE__)
+#define brim_realloc(ptr,size)   brim_realloc_debug(ptr, size, __FILE__, __LINE__)
+#define brim_strdup(str)         brim_strdup_debug(str, __FILE__, __LINE__)
+PUB_FUNC void brim_free_debug(void *ptr);
+PUB_FUNC void *brim_malloc_debug(unsigned long size, const char *file, int line);
+PUB_FUNC void *brim_mallocz_debug(unsigned long size, const char *file, int line);
+PUB_FUNC void *brim_realloc_debug(void *ptr, unsigned long size, const char *file, int line);
+PUB_FUNC char *brim_strdup_debug(const char *str, const char *file, int line);
 #endif
 
 ST_FUNC void libc_free(void *ptr);
 /* defined to be not used */
-#define free(p) use_tcc_free(p)
-#define malloc(s) use_tcc_malloc(s)
-#define realloc(p, s) use_tcc_realloc(p, s)
+#define free(p) use_brim_free(p)
+#define malloc(s) use_brim_malloc(s)
+#define realloc(p, s) use_brim_realloc(p, s)
 #undef strdup
-#define strdup(s) use_tcc_strdup(s)
-PUB_FUNC int _tcc_error_noabort(const char *fmt, ...) PRINTF_LIKE(1,2);
-PUB_FUNC NORETURN void _tcc_error(const char *fmt, ...) PRINTF_LIKE(1,2);
-PUB_FUNC void _tcc_warning(const char *fmt, ...) PRINTF_LIKE(1,2);
-#define tcc_internal_error(msg) \
-    tcc_error("internal compiler error in %s:%d: %s", __FUNCTION__,__LINE__,msg)
+#define strdup(s) use_brim_strdup(s)
+PUB_FUNC int _brim_error_noabort(const char *fmt, ...) PRINTF_LIKE(1,2);
+PUB_FUNC NORETURN void _brim_error(const char *fmt, ...) PRINTF_LIKE(1,2);
+PUB_FUNC void _brim_warning(const char *fmt, ...) PRINTF_LIKE(1,2);
+#define brim_internal_error(msg) \
+    brim_error("internal compiler error in %s:%d: %s", __FUNCTION__,__LINE__,msg)
 
 /* other utilities */
 ST_FUNC void dynarray_add(void *ptab, int *nb_ptr, void *data);
@@ -1266,9 +1266,9 @@ ST_FUNC void cstr_free(CString *cstr);
 ST_FUNC int cstr_printf(CString *cs, const char *fmt, ...) PRINTF_LIKE(2,3);
 ST_FUNC int cstr_vprintf(CString *cstr, const char *fmt, va_list ap);
 ST_FUNC void cstr_reset(CString *cstr);
-ST_FUNC void tcc_open_bf(TCCState *s1, const char *filename, int initlen);
-ST_FUNC int tcc_open(TCCState *s1, const char *filename);
-ST_FUNC void tcc_close(void);
+ST_FUNC void brim_open_bf(BRIMState *s1, const char *filename, int initlen);
+ST_FUNC int brim_open(BRIMState *s1, const char *filename);
+ST_FUNC void brim_close(void);
 
 /* mark a memory pointer on stack for cleanup after errors */
 #define stk_push(p) dynarray_add(&stk_data, &nb_stk_data, p)
@@ -1277,7 +1277,7 @@ ST_FUNC void tcc_close(void);
 #define cstr_new_s(cstr) (cstr_new(cstr), stk_push(&(cstr)->data))
 #define cstr_free_s(cstr) (cstr_free(cstr), stk_pop())
 
-ST_FUNC int tcc_add_file_internal(TCCState *s1, const char *filename, int flags);
+ST_FUNC int brim_add_file_internal(BRIMState *s1, const char *filename, int flags);
 /* flags: */
 #define AFF_PRINT_ERROR     0x10 /* print error if file not found */
 #define AFF_REFERENCED_DLL  0x20 /* load a referenced dll from another dll */
@@ -1290,45 +1290,45 @@ ST_FUNC int tcc_add_file_internal(TCCState *s1, const char *filename, int flags)
 #define AFF_TYPE_ASMPP  4
 #define AFF_TYPE_LIB    8
 #define AFF_TYPE_MASK   (7 | AFF_TYPE_BIN)
-/* values from tcc_object_type(...) */
+/* values from brim_object_type(...) */
 #define AFF_BINTYPE_REL 1
 #define AFF_BINTYPE_DYN 2
 #define AFF_BINTYPE_AR  3
 #define AFF_BINTYPE_C67 4
 
-/* return value of tcc_add_file_internal(): 0, -1, or FILE_NOT_FOUND */
+/* return value of brim_add_file_internal(): 0, -1, or FILE_NOT_FOUND */
 #define FILE_NOT_FOUND -2
 #define FILE_NOT_RECOGNIZED -3 /* unrecognized file type */
 
 #ifndef ELF_OBJ_ONLY
-ST_FUNC int tcc_add_crt(TCCState *s, const char *filename);
+ST_FUNC int brim_add_crt(BRIMState *s, const char *filename);
 #endif
-ST_FUNC int tcc_add_dll(TCCState *s, const char *filename, int flags);
-ST_FUNC int tcc_add_support(TCCState *s1, const char *filename);
-#ifdef CONFIG_TCC_BCHECK
-ST_FUNC void tcc_add_bcheck(TCCState *s1);
+ST_FUNC int brim_add_dll(BRIMState *s, const char *filename, int flags);
+ST_FUNC int brim_add_support(BRIMState *s1, const char *filename);
+#ifdef CONFIG_BRIM_BCHECK
+ST_FUNC void brim_add_bcheck(BRIMState *s1);
 #endif
-#ifdef CONFIG_TCC_BACKTRACE
-ST_FUNC void tcc_add_btstub(TCCState *s1);
+#ifdef CONFIG_BRIM_BACKTRACE
+ST_FUNC void brim_add_btstub(BRIMState *s1);
 #endif
-ST_FUNC void tcc_add_pragma_libs(TCCState *s1);
-PUB_FUNC int tcc_add_library_err(TCCState *s, const char *f);
-PUB_FUNC void tcc_print_stats(TCCState *s, unsigned total_time);
-PUB_FUNC int tcc_parse_args(TCCState *s, int *argc, char ***argv);
+ST_FUNC void brim_add_pragma_libs(BRIMState *s1);
+PUB_FUNC int brim_add_library_err(BRIMState *s, const char *f);
+PUB_FUNC void brim_print_stats(BRIMState *s, unsigned total_time);
+PUB_FUNC int brim_parse_args(BRIMState *s, int *argc, char ***argv);
 #ifdef _WIN32
 ST_FUNC char *normalize_slashes(char *path);
-PUB_FUNC FILE *tcc_fopen(const char *f, const char *m);
-PUB_FUNC int tcc_fclose(FILE *f);
+PUB_FUNC FILE *brim_fopen(const char *f, const char *m);
+PUB_FUNC int brim_fclose(FILE *f);
 #else
-# define tcc_fopen fopen
-# define tcc_fclose fclose
+# define brim_fopen fopen
+# define brim_fclose fclose
 #endif
-ST_FUNC DLLReference *tcc_add_dllref(TCCState *s1, const char *dllname, int level);
-ST_FUNC char *tcc_load_text(int fd);
+ST_FUNC DLLReference *brim_add_dllref(BRIMState *s1, const char *dllname, int level);
+ST_FUNC char *brim_load_text(int fd);
 /* for #pragma once */
 ST_FUNC int normalized_PATHCMP(const char *f1, const char *f2);
 
-/* tcc_parse_args return codes: */
+/* brim_parse_args return codes: */
 #define OPT_HELP 1
 #define OPT_HELP2 2
 #define OPT_V 3
@@ -1338,7 +1338,7 @@ ST_FUNC int normalized_PATHCMP(const char *f1, const char *f2);
 #define OPT_M32 32
 #define OPT_M64 64
 
-/* ------------ tccpp.c ------------ */
+/* ------------ brimpp.c ------------ */
 
 ST_DATA struct BufferedFile *file;
 ST_DATA int tok;
@@ -1400,12 +1400,12 @@ ST_FUNC void skip_to_eol(int warn);
 ST_FUNC void preprocess(int is_bof);
 ST_FUNC void next(void);
 ST_INLN void unget_tok(int last_tok);
-ST_FUNC void preprocess_start(TCCState *s1, int filetype);
-ST_FUNC void preprocess_end(TCCState *s1);
-ST_FUNC void tccpp_new(TCCState *s);
-ST_FUNC void tccpp_delete(TCCState *s);
-ST_FUNC void tccpp_putfile(const char *filename);
-ST_FUNC int tcc_preprocess(TCCState *s1);
+ST_FUNC void preprocess_start(BRIMState *s1, int filetype);
+ST_FUNC void preprocess_end(BRIMState *s1);
+ST_FUNC void brimpp_new(BRIMState *s);
+ST_FUNC void brimpp_delete(BRIMState *s);
+ST_FUNC void brimpp_putfile(const char *filename);
+ST_FUNC int brim_preprocess(BRIMState *s1);
 ST_FUNC void skip(int c);
 ST_FUNC NORETURN void expect(const char *msg);
 ST_FUNC void pp_error(CString *cs);
@@ -1428,7 +1428,7 @@ static inline int toup(int c) {
     return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c;
 }
 
-/* ------------ tccgen.c ------------ */
+/* ------------ brimgen.c ------------ */
 
 #define SYM_POOL_NB (8192 / sizeof(Sym))
 
@@ -1450,9 +1450,9 @@ ST_DATA int func_vc; /* stack address for implicit struct return storage */
 ST_DATA int func_ind; /* function start address */
 ST_DATA const char *funcname;
 
-ST_FUNC void tccgen_init(TCCState *s1);
-ST_FUNC int tccgen_compile(TCCState *s1);
-ST_FUNC void tccgen_finish(TCCState *s1);
+ST_FUNC void brimgen_init(BRIMState *s1);
+ST_FUNC int brimgen_compile(BRIMState *s1);
+ST_FUNC void brimgen_finish(BRIMState *s1);
 ST_FUNC void check_vstack(void);
 
 ST_INLN int is_float(int t);
@@ -1497,7 +1497,7 @@ ST_FUNC void vpop(void);
 #if PTR_SIZE == 4
 ST_FUNC void lexpand(void);
 #endif
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
 ST_FUNC int get_reg_ex(int rc, int rc2);
 #endif
 ST_FUNC void save_reg(int r);
@@ -1518,24 +1518,24 @@ ST_FUNC void indir(void);
 ST_FUNC void unary(void);
 ST_FUNC void gexpr(void);
 ST_FUNC int expr_const(void);
-#if defined CONFIG_TCC_BCHECK || defined TCC_TARGET_C67
+#if defined CONFIG_BRIM_BCHECK || defined BRIM_TARGET_C67
 ST_FUNC Sym *get_sym_ref(CType *type, Section *sec, unsigned long offset, unsigned long size);
 #endif
-#if defined TCC_TARGET_X86_64 && !defined TCC_TARGET_PE
+#if defined BRIM_TARGET_X86_64 && !defined BRIM_TARGET_PE
 ST_FUNC int classify_x86_64_va_arg(CType *ty);
 #endif
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
 ST_FUNC void gbound_args(int nb_args);
 ST_DATA int func_bound_add_epilog;
 #endif
 ST_FUNC Sym *gfunc_set_param(Sym *s, int c, int byref);
 
-/* ------------ tccelf.c ------------ */
+/* ------------ brimelf.c ------------ */
 
-#define TCC_OUTPUT_FORMAT_ELF    0 /* default output format: ELF */
-#define TCC_OUTPUT_FORMAT_BINARY 1 /* binary image output */
-#define TCC_OUTPUT_FORMAT_COFF   2 /* COFF */
-#define TCC_OUTPUT_DYN           TCC_OUTPUT_DLL
+#define BRIM_OUTPUT_FORMAT_ELF    0 /* default output format: ELF */
+#define BRIM_OUTPUT_FORMAT_BINARY 1 /* binary image output */
+#define BRIM_OUTPUT_FORMAT_COFF   2 /* COFF */
+#define BRIM_OUTPUT_DYN           BRIM_OUTPUT_DLL
 
 #define ARMAG  "!<arch>\n"    /* For COFF and a.out archives */
 
@@ -1547,17 +1547,17 @@ typedef struct {
     unsigned int n_value;        /* value of symbol */
 } Stab_Sym;
 
-ST_FUNC void tccelf_new(TCCState *s);
-ST_FUNC void tccelf_delete(TCCState *s);
-ST_FUNC void tccelf_begin_file(TCCState *s1);
-ST_FUNC void tccelf_end_file(TCCState *s1);
-ST_FUNC Section *new_section(TCCState *s1, const char *name, int sh_type, int sh_flags);
+ST_FUNC void brimelf_new(BRIMState *s);
+ST_FUNC void brimelf_delete(BRIMState *s);
+ST_FUNC void brimelf_begin_file(BRIMState *s1);
+ST_FUNC void brimelf_end_file(BRIMState *s1);
+ST_FUNC Section *new_section(BRIMState *s1, const char *name, int sh_type, int sh_flags);
 ST_FUNC void section_realloc(Section *sec, unsigned long new_size);
 ST_FUNC size_t section_add(Section *sec, addr_t size, int align);
 ST_FUNC void *section_ptr_add(Section *sec, addr_t size);
-ST_FUNC Section *find_section(TCCState *s1, const char *name);
+ST_FUNC Section *find_section(BRIMState *s1, const char *name);
 ST_FUNC void free_section(Section *s);
-ST_FUNC Section *new_symtab(TCCState *s1, const char *symtab_name, int sh_type, int sh_flags, const char *strtab_name, const char *hash_name, int hash_sh_flags);
+ST_FUNC Section *new_symtab(BRIMState *s1, const char *symtab_name, int sh_type, int sh_flags, const char *strtab_name, const char *hash_name, int hash_sh_flags);
 ST_FUNC void init_symtab(Section *s);
 
 ST_FUNC int put_elf_str(Section *s, const char *sym);
@@ -1567,22 +1567,22 @@ ST_FUNC int find_elf_sym(Section *s, const char *name);
 ST_FUNC void put_elf_reloc(Section *symtab, Section *s, unsigned long offset, int type, int symbol);
 ST_FUNC void put_elf_reloca(Section *symtab, Section *s, unsigned long offset, int type, int symbol, addr_t addend);
 
-ST_FUNC void resolve_common_syms(TCCState *s1);
-ST_FUNC void relocate_syms(TCCState *s1, Section *symtab, int do_resolve);
-ST_FUNC void relocate_sections(TCCState *s1);
+ST_FUNC void resolve_common_syms(BRIMState *s1);
+ST_FUNC void relocate_syms(BRIMState *s1, Section *symtab, int do_resolve);
+ST_FUNC void relocate_sections(BRIMState *s1);
 
 ST_FUNC ssize_t full_read(int fd, void *buf, size_t count);
 ST_FUNC void *load_data(int fd, unsigned long file_offset, unsigned long size);
-ST_FUNC int tcc_object_type(int fd, ElfW(Ehdr) *h);
-ST_FUNC int tcc_load_object_file(TCCState *s1, int fd, unsigned long file_offset);
-ST_FUNC int tcc_load_archive(TCCState *s1, int fd, int alacarte);
-ST_FUNC void add_array(TCCState *s1, const char *sec, int c);
+ST_FUNC int brim_object_type(int fd, ElfW(Ehdr) *h);
+ST_FUNC int brim_load_object_file(BRIMState *s1, int fd, unsigned long file_offset);
+ST_FUNC int brim_load_archive(BRIMState *s1, int fd, int alacarte);
+ST_FUNC void add_array(BRIMState *s1, const char *sec, int c);
 
-ST_FUNC struct sym_attr *get_sym_attr(TCCState *s1, int index, int alloc);
-ST_FUNC addr_t get_sym_addr(TCCState *s, const char *name, int err, int forc);
-ST_FUNC void list_elf_symbols(TCCState *s, void *ctx,
+ST_FUNC struct sym_attr *get_sym_attr(BRIMState *s1, int index, int alloc);
+ST_FUNC addr_t get_sym_addr(BRIMState *s, const char *name, int err, int forc);
+ST_FUNC void list_elf_symbols(BRIMState *s, void *ctx,
     void (*symbol_cb)(void *ctx, const char *name, const void *val));
-ST_FUNC int set_global_sym(TCCState *s1, const char *name, Section *sec, addr_t offs);
+ST_FUNC int set_global_sym(BRIMState *s1, const char *name, Section *sec, addr_t offs);
 
 /* Browse each elem of type <type> in section <sec> starting at elem <startoff>
    using variable <elem> */
@@ -1591,18 +1591,18 @@ ST_FUNC int set_global_sym(TCCState *s1, const char *name, Section *sec, addr_t 
          elem < (type *) (sec->data + sec->data_offset); elem++)
 
 #ifndef ELF_OBJ_ONLY
-ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level);
-ST_FUNC int tcc_load_ldscript(TCCState *s1, int fd);
-ST_FUNC void tccelf_add_crtbegin(TCCState *s1);
-ST_FUNC void tccelf_add_crtend(TCCState *s1);
+ST_FUNC int brim_load_dll(BRIMState *s1, int fd, const char *filename, int level);
+ST_FUNC int brim_load_ldscript(BRIMState *s1, int fd);
+ST_FUNC void brimelf_add_crtbegin(BRIMState *s1);
+ST_FUNC void brimelf_add_crtend(BRIMState *s1);
 #endif
-#ifndef TCC_TARGET_PE
-ST_FUNC void tcc_add_runtime(TCCState *s1);
+#ifndef BRIM_TARGET_PE
+ST_FUNC void brim_add_runtime(BRIMState *s1);
 #endif
 
 /* ------------ xxx-link.c ------------ */
 
-#ifndef TCC_TARGET_PE
+#ifndef BRIM_TARGET_PE
 ST_FUNC int code_reloc (int reloc_type);
 ST_FUNC int gotplt_entry_type (int reloc_type);
 /* Whether to generate a GOT/PLT entry and when. NO_GOTPLT_ENTRY is first so
@@ -1614,15 +1614,15 @@ enum gotplt_entry {
     ALWAYS_GOTPLT_ENTRY	/* always generate (eg. PLTOFF relocs) */
 };
 #define NEED_RELOC_TYPE
-#if !defined TCC_TARGET_MACHO || defined TCC_IS_NATIVE
-ST_FUNC unsigned create_plt_entry(TCCState *s1, unsigned got_offset, struct sym_attr *attr);
-ST_FUNC void relocate_plt(TCCState *s1);
-ST_FUNC void build_got_entries(TCCState *s1, int got_sym); /* in tccelf.c */
+#if !defined BRIM_TARGET_MACHO || defined BRIM_IS_NATIVE
+ST_FUNC unsigned create_plt_entry(BRIMState *s1, unsigned got_offset, struct sym_attr *attr);
+ST_FUNC void relocate_plt(BRIMState *s1);
+ST_FUNC void build_got_entries(BRIMState *s1, int got_sym); /* in brimelf.c */
 #define NEED_BUILD_GOT
 #endif
 #endif
 
-ST_FUNC void relocate(TCCState *s1, ElfW_Rel *rel, int type, unsigned char *ptr, addr_t addr, addr_t val);
+ST_FUNC void relocate(BRIMState *s1, ElfW_Rel *rel, int type, unsigned char *ptr, addr_t addr, addr_t val);
 
 /* ------------ xxx-gen.c ------------ */
 ST_DATA const char * const target_machine_defs;
@@ -1647,7 +1647,7 @@ ST_FUNC void gen_cvt_ftoi(int t);
 ST_FUNC void gen_cvt_itof(int t);
 ST_FUNC void gen_cvt_ftof(int t);
 ST_FUNC void ggoto(void);
-#ifndef TCC_TARGET_C67
+#ifndef BRIM_TARGET_C67
 ST_FUNC void o(unsigned int c);
 #endif
 ST_FUNC void gen_vla_sp_save(int addr);
@@ -1679,12 +1679,12 @@ static inline void add64le(unsigned char *p, int64_t x) {
     write64le(p, read64le(p) + x);
 }
 /* ------------ i386-gen.c ------------ */
-#if defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64 || defined TCC_TARGET_ARM
+#if defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64 || defined BRIM_TARGET_ARM
 ST_FUNC void g(int c);
 ST_FUNC void gen_le16(int c);
 ST_FUNC void gen_le32(int c);
 #endif
-#if defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64
+#if defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64
 ST_FUNC void gen_addr32(int r, Sym *sym, int c);
 ST_FUNC void gen_addrpc32(int r, Sym *sym, int c);
 ST_FUNC void gen_cvt_csti(int t);
@@ -1692,9 +1692,9 @@ ST_FUNC void gen_increment_tcov (SValue *sv);
 #endif
 
 /* ------------ x86_64-gen.c ------------ */
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
 ST_FUNC void gen_opl(int op);
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 ST_FUNC void gen_vla_result(int addr);
 #endif
 ST_FUNC void gen_cvt_sxtw(void);
@@ -1702,16 +1702,16 @@ ST_FUNC void gen_cvt_csti(int t);
 #endif
 
 /* ------------ arm-gen.c ------------ */
-#ifdef TCC_TARGET_ARM
-#if defined(TCC_ARM_EABI) && !defined(CONFIG_TCC_ELFINTERP)
-PUB_FUNC const char *default_elfinterp(struct TCCState *s);
+#ifdef BRIM_TARGET_ARM
+#if defined(BRIM_ARM_EABI) && !defined(CONFIG_BRIM_ELFINTERP)
+PUB_FUNC const char *default_elfinterp(struct BRIMState *s);
 #endif
-ST_FUNC void arm_init(struct TCCState *s);
+ST_FUNC void arm_init(struct BRIMState *s);
 ST_FUNC void gen_increment_tcov (SValue *sv);
 #endif
 
 /* ------------ arm64-gen.c ------------ */
-#ifdef TCC_TARGET_ARM64
+#ifdef BRIM_TARGET_ARM64
 ST_FUNC void gen_opl(int op);
 ST_FUNC void gfunc_return(CType *func_type);
 ST_FUNC void gen_va_start(void);
@@ -1723,7 +1723,7 @@ ST_FUNC void gen_increment_tcov (SValue *sv);
 #endif
 
 /* ------------ riscv64-gen.c ------------ */
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
 ST_FUNC void gen_opl(int op);
 ST_FUNC void gen_va_start(void);
 ST_FUNC void arch_transfer_ret_regs(int);
@@ -1734,30 +1734,30 @@ ST_FUNC void gen_clear_cache(void);
 #endif
 
 /* ------------ c67-gen.c ------------ */
-#ifdef TCC_TARGET_C67
+#ifdef BRIM_TARGET_C67
 #endif
 
-/* ------------ tcccoff.c ------------ */
-#ifdef TCC_TARGET_COFF
-ST_FUNC int tcc_output_coff(TCCState *s1, FILE *f);
-ST_FUNC int tcc_load_coff(TCCState * s1, int fd);
+/* ------------ brimcoff.c ------------ */
+#ifdef BRIM_TARGET_COFF
+ST_FUNC int brim_output_coff(BRIMState *s1, FILE *f);
+ST_FUNC int brim_load_coff(BRIMState * s1, int fd);
 #endif
 
-/* ------------ tccasm.c ------------ */
+/* ------------ brimasm.c ------------ */
 ST_FUNC void asm_instr(void);
 ST_FUNC void asm_global_instr(void);
-ST_FUNC int tcc_assemble(TCCState *s1, int do_preprocess);
-#ifdef CONFIG_TCC_ASM
+ST_FUNC int brim_assemble(BRIMState *s1, int do_preprocess);
+#ifdef CONFIG_BRIM_ASM
 ST_FUNC int find_constraint(ASMOperand *operands, int nb_operands, const char *name, const char **pp);
 ST_FUNC Sym* get_asm_sym(int name, Sym *csym);
-ST_FUNC void asm_expr(TCCState *s1, ExprValue *pe);
-ST_FUNC int asm_int_expr(TCCState *s1);
+ST_FUNC void asm_expr(BRIMState *s1, ExprValue *pe);
+ST_FUNC int asm_int_expr(BRIMState *s1);
 #if PTR_SIZE == 8
 ST_FUNC void gen_expr64(ExprValue *pe);
 #endif
 /* ------------ i386-asm.c ------------ */
 ST_FUNC void gen_expr32(ExprValue *pe);
-ST_FUNC void asm_opcode(TCCState *s1, int opcode);
+ST_FUNC void asm_opcode(BRIMState *s1, int opcode);
 ST_FUNC int asm_parse_regvar(int t);
 ST_FUNC void asm_compute_constraints(ASMOperand *operands, int nb_operands, int nb_outputs, const uint8_t *clobber_regs, int *pout_reg);
 ST_FUNC void subst_asm_operand(CString *add_str, SValue *sv, int modifier);
@@ -1765,18 +1765,18 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands, int nb_outputs,
 ST_FUNC void asm_clobber(uint8_t *clobber_regs, const char *str);
 #endif
 
-/* ------------ tccpe.c -------------- */
-#ifdef TCC_TARGET_PE
-ST_FUNC int pe_load_file(struct TCCState *s1, int fd, const char *filename);
-ST_FUNC int pe_output_file(TCCState * s1, const char *filename);
-ST_FUNC int pe_putimport(TCCState *s1, int dllindex, const char *name, addr_t value);
-ST_FUNC int pe_setsubsy(TCCState *s1, const char *arg);
-#if defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64
+/* ------------ brimpe.c -------------- */
+#ifdef BRIM_TARGET_PE
+ST_FUNC int pe_load_file(struct BRIMState *s1, int fd, const char *filename);
+ST_FUNC int pe_output_file(BRIMState * s1, const char *filename);
+ST_FUNC int pe_putimport(BRIMState *s1, int dllindex, const char *name, addr_t value);
+ST_FUNC int pe_setsubsy(BRIMState *s1, const char *arg);
+#if defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64
 #endif
-#if defined(TCC_TARGET_X86_64) || defined(TCC_TARGET_ARM64)
+#if defined(BRIM_TARGET_X86_64) || defined(BRIM_TARGET_ARM64)
 ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack);
 #endif
-PUB_FUNC int tcc_get_dllexports(const char *filename, char **pp);
+PUB_FUNC int brim_get_dllexports(const char *filename, char **pp);
 /* symbol properties stored in Elf32_Sym->st_other */
 # define ST_PE_EXPORT 0x10
 # define ST_PE_IMPORT 0x20
@@ -1784,19 +1784,19 @@ PUB_FUNC int tcc_get_dllexports(const char *filename, char **pp);
 #endif
 #define ST_ASM_SET 0x04
 
-/* ------------ tccmacho.c ----------------- */
-#ifdef TCC_TARGET_MACHO
-ST_FUNC int macho_output_file(TCCState * s1, const char *filename);
-ST_FUNC int macho_load_dll(TCCState *s1, int fd, const char *filename, int lev);
-ST_FUNC int macho_load_tbd(TCCState *s1, int fd, const char *filename, int lev);
-#ifdef TCC_IS_NATIVE
-ST_FUNC void tcc_add_macos_sdkpath(TCCState* s);
+/* ------------ brimmacho.c ----------------- */
+#ifdef BRIM_TARGET_MACHO
+ST_FUNC int macho_output_file(BRIMState * s1, const char *filename);
+ST_FUNC int macho_load_dll(BRIMState *s1, int fd, const char *filename, int lev);
+ST_FUNC int macho_load_tbd(BRIMState *s1, int fd, const char *filename, int lev);
+#ifdef BRIM_IS_NATIVE
+ST_FUNC void brim_add_macos_sdkpath(BRIMState* s);
 ST_FUNC char* macho_tbd_soname(int fd);
 #endif
 #endif
-/* ------------ tccrun.c ----------------- */
-#ifdef TCC_IS_NATIVE
-#ifdef CONFIG_TCC_STATIC
+/* ------------ brimrun.c ----------------- */
+#ifdef BRIM_IS_NATIVE
+#ifdef CONFIG_BRIM_STATIC
 #define RTLD_LAZY       0x001
 #define RTLD_NOW        0x002
 #define RTLD_GLOBAL     0x100
@@ -1807,52 +1807,52 @@ ST_FUNC void dlclose(void *p);
 ST_FUNC const char *dlerror(void);
 ST_FUNC void *dlsym(void *handle, const char *symbol);
 #endif
-ST_FUNC void tcc_run_free(TCCState *s1);
+ST_FUNC void brim_run_free(BRIMState *s1);
 #endif
 
-/* ------------ tcctools.c ----------------- */
-#if 0 /* included in tcc.c */
-ST_FUNC int tcc_tool_ar(TCCState *s, int argc, char **argv);
-#ifdef TCC_TARGET_PE
-ST_FUNC int tcc_tool_impdef(TCCState *s, int argc, char **argv);
+/* ------------ brimtools.c ----------------- */
+#if 0 /* included in brim.c */
+ST_FUNC int brim_tool_ar(BRIMState *s, int argc, char **argv);
+#ifdef BRIM_TARGET_PE
+ST_FUNC int brim_tool_impdef(BRIMState *s, int argc, char **argv);
 #endif
-ST_FUNC int tcc_tool_cross(TCCState *s, char **argv, int option);
-ST_FUNC int gen_makedeps(TCCState *s, const char *target, const char *filename);
-#endif
-
-/* ------------ tccdbg.c ------------ */
-
-ST_FUNC void tcc_debug_new(TCCState *s);
-
-ST_FUNC void tcc_debug_start(TCCState *s1);
-ST_FUNC void tcc_debug_end(TCCState *s1);
-ST_FUNC void tcc_debug_bincl(TCCState *s1);
-ST_FUNC void tcc_debug_eincl(TCCState *s1);
-ST_FUNC void tcc_debug_newfile(TCCState *s1);
-
-ST_FUNC void tcc_debug_line(TCCState *s1);
-ST_FUNC void tcc_add_debug_info(TCCState *s1, Sym *s, Sym *e);
-ST_FUNC void tcc_debug_funcstart(TCCState *s1, Sym *sym);
-ST_FUNC void tcc_debug_prolog_epilog(TCCState *s1, int value);
-ST_FUNC void tcc_debug_funcend(TCCState *s1, int size);
-ST_FUNC void tcc_debug_extern_sym(TCCState *s1, Sym *sym, int sh_num, int sym_bind, int sym_type);
-ST_FUNC void tcc_debug_typedef(TCCState *s1, Sym *sym);
-ST_FUNC void tcc_debug_stabn(TCCState *s1, int type, int value);
-ST_FUNC void tcc_debug_fix_forw(TCCState *s1, CType *t);
-
-#if !(defined ELF_OBJ_ONLY || defined TCC_TARGET_ARM || defined TARGETOS_BSD)
-ST_FUNC void tcc_eh_frame_start(TCCState *s1);
-ST_FUNC void tcc_eh_frame_end(TCCState *s1);
-ST_FUNC void tcc_eh_frame_hdr(TCCState *s1, int final);
-#define TCC_EH_FRAME 1
+ST_FUNC int brim_tool_cross(BRIMState *s, char **argv, int option);
+ST_FUNC int gen_makedeps(BRIMState *s, const char *target, const char *filename);
 #endif
 
-ST_FUNC void tcc_tcov_start(TCCState *s1);
-ST_FUNC void tcc_tcov_end(TCCState *s1);
-ST_FUNC void tcc_tcov_check_line(TCCState *s1, int start);
-ST_FUNC void tcc_tcov_block_end(TCCState *s1, int line);
-ST_FUNC void tcc_tcov_block_begin(TCCState *s1);
-ST_FUNC void tcc_tcov_reset_ind(TCCState *s1);
+/* ------------ brimdbg.c ------------ */
+
+ST_FUNC void brim_debug_new(BRIMState *s);
+
+ST_FUNC void brim_debug_start(BRIMState *s1);
+ST_FUNC void brim_debug_end(BRIMState *s1);
+ST_FUNC void brim_debug_bincl(BRIMState *s1);
+ST_FUNC void brim_debug_eincl(BRIMState *s1);
+ST_FUNC void brim_debug_newfile(BRIMState *s1);
+
+ST_FUNC void brim_debug_line(BRIMState *s1);
+ST_FUNC void brim_add_debug_info(BRIMState *s1, Sym *s, Sym *e);
+ST_FUNC void brim_debug_funcstart(BRIMState *s1, Sym *sym);
+ST_FUNC void brim_debug_prolog_epilog(BRIMState *s1, int value);
+ST_FUNC void brim_debug_funcend(BRIMState *s1, int size);
+ST_FUNC void brim_debug_extern_sym(BRIMState *s1, Sym *sym, int sh_num, int sym_bind, int sym_type);
+ST_FUNC void brim_debug_typedef(BRIMState *s1, Sym *sym);
+ST_FUNC void brim_debug_stabn(BRIMState *s1, int type, int value);
+ST_FUNC void brim_debug_fix_forw(BRIMState *s1, CType *t);
+
+#if !(defined ELF_OBJ_ONLY || defined BRIM_TARGET_ARM || defined TARGETOS_BSD)
+ST_FUNC void brim_eh_frame_start(BRIMState *s1);
+ST_FUNC void brim_eh_frame_end(BRIMState *s1);
+ST_FUNC void brim_eh_frame_hdr(BRIMState *s1, int final);
+#define BRIM_EH_FRAME 1
+#endif
+
+ST_FUNC void brim_tcov_start(BRIMState *s1);
+ST_FUNC void brim_tcov_end(BRIMState *s1);
+ST_FUNC void brim_tcov_check_line(BRIMState *s1, int start);
+ST_FUNC void brim_tcov_block_end(BRIMState *s1, int line);
+ST_FUNC void brim_tcov_block_begin(BRIMState *s1);
+ST_FUNC void brim_tcov_reset_ind(BRIMState *s1);
 
 #define stab_section            s1->stab_section
 #define stabstr_section         stab_section->link
@@ -1910,7 +1910,7 @@ dwarf_read_sleb128(unsigned char **ln, unsigned char *end)
 }
 
 /* default dwarf version for "-gdwarf" */
-#ifdef TCC_TARGET_MACHO
+#ifdef BRIM_TARGET_MACHO
 # define DEFAULT_DWARF_VERSION 2
 #else
 # define DEFAULT_DWARF_VERSION 5
@@ -1921,17 +1921,17 @@ dwarf_read_sleb128(unsigned char **ln, unsigned char *end)
 # define CONFIG_DWARF_VERSION 0
 #endif
 
-#if defined TCC_TARGET_X86_64
+#if defined BRIM_TARGET_X86_64
 # define R_DATA_32DW R_X86_64_32
 #else
 # define R_DATA_32DW R_DATA_32
 #endif
 
 /********************************************************/
-#if CONFIG_TCC_SEMLOCK
+#if CONFIG_BRIM_SEMLOCK
 #if defined _WIN32
-typedef struct { volatile LONG init; CRITICAL_SECTION cs; } TCCSem;
-static inline void wait_sem(TCCSem *p) {
+typedef struct { volatile LONG init; CRITICAL_SECTION cs; } BRIMSem;
+static inline void wait_sem(BRIMSem *p) {
     if (InterlockedCompareExchange(&p->init, 1, 0) == 0) {
         InitializeCriticalSection(&p->cs);
         InterlockedExchange(&p->init, 2);
@@ -1941,37 +1941,37 @@ static inline void wait_sem(TCCSem *p) {
     }
     EnterCriticalSection(&p->cs);
 }
-static inline void post_sem(TCCSem *p) {
+static inline void post_sem(BRIMSem *p) {
     LeaveCriticalSection(&p->cs);
 }
 #elif defined __APPLE__
 #include <dispatch/dispatch.h>
-typedef struct { int init; dispatch_semaphore_t sem; } TCCSem;
-static inline void wait_sem(TCCSem *p) {
+typedef struct { int init; dispatch_semaphore_t sem; } BRIMSem;
+static inline void wait_sem(BRIMSem *p) {
     if (!p->init)
         p->sem = dispatch_semaphore_create(1), p->init = 1;
     dispatch_semaphore_wait(p->sem, DISPATCH_TIME_FOREVER);
 }
-static inline void post_sem(TCCSem *p) {
+static inline void post_sem(BRIMSem *p) {
     dispatch_semaphore_signal(p->sem);
 }
 #else
 #include <semaphore.h>
-typedef struct { int init; sem_t sem; } TCCSem;
-static inline void wait_sem(TCCSem *p) {
+typedef struct { int init; sem_t sem; } BRIMSem;
+static inline void wait_sem(BRIMSem *p) {
     if (!p->init)
         sem_init(&p->sem, 0, 1), p->init = 1;
     while (sem_wait(&p->sem) < 0 && errno == EINTR);
 }
-static inline void post_sem(TCCSem *p) {
+static inline void post_sem(BRIMSem *p) {
     sem_post(&p->sem);
 }
 #endif
-#define TCC_SEM(s) TCCSem s
+#define BRIM_SEM(s) BRIMSem s
 #define WAIT_SEM wait_sem
 #define POST_SEM post_sem
 #else
-#define TCC_SEM(s)
+#define BRIM_SEM(s)
 #define WAIT_SEM(p)
 #define POST_SEM(p)
 #endif
@@ -1985,45 +1985,45 @@ static inline void post_sem(TCCSem *p) {
 #endif
 /********************************************************/
 
-#define text_section        TCC_STATE_VAR(text_section)
-#define data_section        TCC_STATE_VAR(data_section)
-#define rodata_section      TCC_STATE_VAR(rodata_section)
-#define bss_section         TCC_STATE_VAR(bss_section)
-#define common_section      TCC_STATE_VAR(common_section)
-#define cur_text_section    TCC_STATE_VAR(cur_text_section)
-#define bounds_section      TCC_STATE_VAR(bounds_section)
-#define lbounds_section     TCC_STATE_VAR(lbounds_section)
-#define symtab_section      TCC_STATE_VAR(symtab_section)
-#define gnu_ext             TCC_STATE_VAR(gnu_ext)
-#define tcc_error_noabort   TCC_SET_STATE(_tcc_error_noabort)
-#define tcc_error           TCC_SET_STATE(_tcc_error)
-#define tcc_warning         TCC_SET_STATE(_tcc_warning)
+#define text_section        BRIM_STATE_VAR(text_section)
+#define data_section        BRIM_STATE_VAR(data_section)
+#define rodata_section      BRIM_STATE_VAR(rodata_section)
+#define bss_section         BRIM_STATE_VAR(bss_section)
+#define common_section      BRIM_STATE_VAR(common_section)
+#define cur_text_section    BRIM_STATE_VAR(cur_text_section)
+#define bounds_section      BRIM_STATE_VAR(bounds_section)
+#define lbounds_section     BRIM_STATE_VAR(lbounds_section)
+#define symtab_section      BRIM_STATE_VAR(symtab_section)
+#define gnu_ext             BRIM_STATE_VAR(gnu_ext)
+#define brim_error_noabort   BRIM_SET_STATE(_brim_error_noabort)
+#define brim_error           BRIM_SET_STATE(_brim_error)
+#define brim_warning         BRIM_SET_STATE(_brim_warning)
 
-#define total_idents        TCC_STATE_VAR(total_idents)
-#define total_lines         TCC_STATE_VAR(total_lines)
-#define total_bytes         TCC_STATE_VAR(total_bytes)
+#define total_idents        BRIM_STATE_VAR(total_idents)
+#define total_lines         BRIM_STATE_VAR(total_lines)
+#define total_bytes         BRIM_STATE_VAR(total_bytes)
 
-PUB_FUNC void tcc_enter_state(TCCState *s1);
-PUB_FUNC void tcc_exit_state(TCCState *s1);
+PUB_FUNC void brim_enter_state(BRIMState *s1);
+PUB_FUNC void brim_exit_state(BRIMState *s1);
 
 /* conditional warning depending on switch */
-#define tcc_warning_c(sw) TCC_SET_STATE((\
-    tcc_state->warn_num = offsetof(TCCState, sw) \
-    - offsetof(TCCState, warn_none), _tcc_warning))
+#define brim_warning_c(sw) BRIM_SET_STATE((\
+    brim_state->warn_num = offsetof(BRIMState, sw) \
+    - offsetof(BRIMState, warn_none), _brim_warning))
 
 /********************************************************/
-#endif /* _TCC_H */
+#endif /* _BRIM_H */
 
-#undef TCC_STATE_VAR
-#undef TCC_SET_STATE
+#undef BRIM_STATE_VAR
+#undef BRIM_SET_STATE
 
 #ifdef USING_GLOBALS
-# define TCC_STATE_VAR(sym) tcc_state->sym
-# define TCC_SET_STATE(fn) fn
+# define BRIM_STATE_VAR(sym) brim_state->sym
+# define BRIM_SET_STATE(fn) fn
 # undef USING_GLOBALS
-# undef _tcc_error
+# undef _brim_error
 #else
-# define TCC_STATE_VAR(sym) s1->sym
-# define TCC_SET_STATE(fn) (tcc_enter_state(s1),fn)
-# define _tcc_error use_tcc_error_noabort
+# define BRIM_STATE_VAR(sym) s1->sym
+# define BRIM_SET_STATE(fn) (brim_enter_state(s1),fn)
+# define _brim_error use_brim_error_noabort
 #endif

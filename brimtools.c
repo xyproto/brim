@@ -1,14 +1,14 @@
 /* -------------------------------------------------------------- */
 /*
- *  TCC - Tiny C Compiler
+ *  BRIM - Tiny C Compiler
  *
- *  tcctools.c - extra tools and and -m32/64 support
+ *  brimtools.c - extra tools and and -m32/64 support
  *
  */
 
 /* -------------------------------------------------------------- */
 /*
- * This program is for making libtcc1.a without ar
+ * This program is for making libbrim1.a without ar
  * tiny_libmaker - tiny elf lib maker
  * usage: tiny_libmaker [lib] files...
  * Copyright (c) 2007 Timppa
@@ -28,7 +28,7 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
-#include "tcc.h"
+#include "brim.h"
 
 //#define ARMAG  "!<arch>\n"
 #define ARFMAG "`\n"
@@ -49,12 +49,12 @@ static unsigned long le2belong(unsigned long ul) {
 }
 
 static int ar_usage(int ret) {
-    fprintf(stderr, "usage: tcc -ar [crstvx] lib [files]\n");
+    fprintf(stderr, "usage: brim -ar [crstvx] lib [files]\n");
     fprintf(stderr, "create library ([abdiopN] not supported).\n");
     return ret;
 }
 
-ST_FUNC int tcc_tool_ar(int argc, char **argv)
+ST_FUNC int brim_tool_ar(int argc, char **argv)
 {
     static const ArHdr arhdr_init = {
         "/               ",
@@ -120,14 +120,14 @@ ST_FUNC int tcc_tool_ar(int argc, char **argv)
     if (extract || table) {
         if ((fh = fopen(argv[i_lib], "rb")) == NULL)
         {
-            fprintf(stderr, "tcc: ar: can't open file %s\n", argv[i_lib]);
+            fprintf(stderr, "brim: ar: can't open file %s\n", argv[i_lib]);
             goto finish;
         }
         fread(stmp, 1, 8, fh);
 	if (memcmp(stmp,ARMAG,8))
 	{
 no_ar:
-            fprintf(stderr, "tcc: ar: not an ar archive %s\n", argv[i_lib]);
+            fprintf(stderr, "brim: ar: not an ar archive %s\n", argv[i_lib]);
             goto finish;
 	}
 	while (fread(&arhdr, 1, sizeof(arhdr), fh) == sizeof(arhdr)) {
@@ -141,7 +141,7 @@ no_ar:
 	    *e = '\0';
 	    arhdr.ar_size[sizeof arhdr.ar_size-1] = 0;
 	    fsize = atoi(arhdr.ar_size);
-	    buf = tcc_malloc(fsize + 1);
+	    buf = brim_malloc(fsize + 1);
 	    fread(buf, fsize, 1, fh);
 	    if (strcmp(arhdr.ar_name,"/") && strcmp(arhdr.ar_name,"/SYM64/")) {
 		if (e > p && e[-1] == '/')
@@ -152,9 +152,9 @@ no_ar:
 		if (extract) {
 		    if ((fo = fopen(arhdr.ar_name, "wb")) == NULL)
 		    {
-			fprintf(stderr, "tcc: ar: can't create file %s\n",
+			fprintf(stderr, "brim: ar: can't create file %s\n",
 				arhdr.ar_name);
-		        tcc_free(buf);
+		        brim_free(buf);
 			goto finish;
 		    }
 		    fwrite(buf, fsize, 1, fo);
@@ -164,7 +164,7 @@ no_ar:
 	    }
             if (fsize & 1)
                 fgetc(fh);
-            tcc_free(buf);
+            brim_free(buf);
 	}
 	ret = 0;
 finish:
@@ -175,7 +175,7 @@ finish:
 
     if ((fh = fopen(argv[i_lib], "wb")) == NULL)
     {
-        fprintf(stderr, "tcc: ar: can't create file %s\n", argv[i_lib]);
+        fprintf(stderr, "brim: ar: can't create file %s\n", argv[i_lib]);
         goto the_end;
     }
     created_file = argv[i_lib];
@@ -183,12 +183,12 @@ finish:
     sprintf(tfile, "%s.tmp", argv[i_lib]);
     if ((fo = fopen(tfile, "wb+")) == NULL)
     {
-        fprintf(stderr, "tcc: ar: can't create temporary file %s\n", tfile);
+        fprintf(stderr, "brim: ar: can't create temporary file %s\n", tfile);
         goto the_end;
     }
 
     funcmax = 250;
-    afpos = tcc_realloc(NULL, funcmax * sizeof *afpos); // 250 func
+    afpos = brim_realloc(NULL, funcmax * sizeof *afpos); // 250 func
     memcpy(&arhdro.ar_mode, "100644", 6);
 
     // i_obj = first input object file
@@ -199,7 +199,7 @@ finish:
             continue;
         }
         if ((fi = fopen(argv[i_obj], "rb")) == NULL) {
-            fprintf(stderr, "tcc: ar: can't open file %s \n", argv[i_obj]);
+            fprintf(stderr, "brim: ar: can't open file %s \n", argv[i_obj]);
             goto the_end;
         }
         if (verbose)
@@ -208,7 +208,7 @@ finish:
         fseek(fi, 0, SEEK_END);
         fsize = ftell(fi);
         fseek(fi, 0, SEEK_SET);
-        buf = tcc_malloc(fsize + 1);
+        buf = brim_malloc(fsize + 1);
         fread(buf, fsize, 1, fi);
         fclose(fi);
 
@@ -216,7 +216,7 @@ finish:
         ehdr = (ElfW(Ehdr) *)buf;
         if (ehdr->e_ident[4] != ELFCLASSW)
         {
-            fprintf(stderr, "tcc: ar: Unsupported Elf Class: %s\n", argv[i_obj]);
+            fprintf(stderr, "brim: ar: Unsupported Elf Class: %s\n", argv[i_obj]);
             goto the_end;
         }
 
@@ -260,12 +260,12 @@ finish:
                     )) {
                     //printf("symtab: %2Xh %4Xh %2Xh %s\n", sym->st_info, sym->st_size, sym->st_shndx, strtab + sym->st_name);
                     istrlen = strlen(strtab + sym->st_name)+1;
-                    anames = tcc_realloc(anames, strpos+istrlen);
+                    anames = brim_realloc(anames, strpos+istrlen);
                     strcpy(anames + strpos, strtab + sym->st_name);
                     strpos += istrlen;
                     if (++funccnt >= funcmax) {
                         funcmax += 250;
-                        afpos = tcc_realloc(afpos, funcmax * sizeof *afpos); // 250 func more
+                        afpos = brim_realloc(afpos, funcmax * sizeof *afpos); // 250 func more
                     }
                     afpos[funccnt] = fpos;
                 }
@@ -286,7 +286,7 @@ finish:
         memcpy(&arhdro.ar_size, stmp, 10);
         fwrite(&arhdro, sizeof(arhdro), 1, fo);
         fwrite(buf, fsize, 1, fo);
-        tcc_free(buf);
+        brim_free(buf);
         i_obj++;
         fpos += (fsize + sizeof(arhdro));
         if (fpos & 1)
@@ -317,16 +317,16 @@ finish:
     fseek(fo, 0, SEEK_END);
     fsize = ftell(fo);
     fseek(fo, 0, SEEK_SET);
-    buf = tcc_malloc(fsize + 1);
+    buf = brim_malloc(fsize + 1);
     fread(buf, fsize, 1, fo);
     fwrite(buf, fsize, 1, fh);
-    tcc_free(buf);
+    brim_free(buf);
     ret = 0;
 the_end:
     if (anames)
-        tcc_free(anames);
+        brim_free(anames);
     if (afpos)
-        tcc_free(afpos);
+        brim_free(afpos);
     if (fh)
         fclose(fh);
     if (created_file && ret != 0)
@@ -358,9 +358,9 @@ the_end:
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 
-ST_FUNC int tcc_tool_impdef(int argc, char **argv)
+ST_FUNC int brim_tool_impdef(int argc, char **argv)
 {
     int ret, v, i;
     char infile[260];
@@ -400,14 +400,14 @@ ST_FUNC int tcc_tool_impdef(int argc, char **argv)
     if (0 == infile[0]) {
 usage:
         fprintf(stderr,
-            "usage: tcc -impdef library.dll [-v] [-o outputfile]\n"
+            "usage: brim -impdef library.dll [-v] [-o outputfile]\n"
             "create export definition file (.def) from dll\n"
             );
         goto the_end;
     }
 
     if (0 == outfile[0]) {
-        strcpy(outfile, tcc_basename(infile));
+        strcpy(outfile, brim_basename(infile));
         q = strrchr(outfile, '.');
         if (NULL == q)
             q = strchr(outfile, 0);
@@ -419,9 +419,9 @@ usage:
     if (SearchPath(NULL, file, ".dll", sizeof path, path, NULL))
         file = path;
 #endif
-    ret = tcc_get_dllexports(file, &p);
+    ret = brim_get_dllexports(file, &p);
     if (ret || !p) {
-        fprintf(stderr, "tcc: impdef: %s '%s'\n",
+        fprintf(stderr, "brim: impdef: %s '%s'\n",
             ret == -1 ? "can't find file" :
             ret ==  1 ? "can't read symbols" :
             ret ==  0 ? "no symbols found in" :
@@ -435,11 +435,11 @@ usage:
 
     op = fopen(outfile, "wb");
     if (NULL == op) {
-        fprintf(stderr, "tcc: impdef: could not create output file: %s\n", outfile);
+        fprintf(stderr, "brim: impdef: could not create output file: %s\n", outfile);
         goto the_end;
     }
 
-    fprintf(op, "LIBRARY %s\n\nEXPORTS\n", tcc_basename(file));
+    fprintf(op, "LIBRARY %s\n\nEXPORTS\n", brim_basename(file));
     for (q = p, i = 0; *q; ++i) {
         fprintf(op, "%s\n", q);
         q += strlen(q) + 1;
@@ -452,7 +452,7 @@ usage:
 
 the_end:
     if (p)
-        tcc_free(p);
+        brim_free(p);
     if (fp)
         fclose(fp);
     if (op)
@@ -460,11 +460,11 @@ the_end:
     return ret;
 }
 
-#endif /* TCC_TARGET_PE */
+#endif /* BRIM_TARGET_PE */
 
 /* -------------------------------------------------------------- */
 /*
- *  TCC - Tiny C Compiler
+ *  BRIM - Tiny C Compiler
  *
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -483,13 +483,13 @@ the_end:
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-/* re-execute the i386/x86_64 cross-compilers with tcc -m32/-m64: */
+/* re-execute the i386/x86_64 cross-compilers with brim -m32/-m64: */
 
-#if !defined TCC_TARGET_I386 && !defined TCC_TARGET_X86_64
+#if !defined BRIM_TARGET_I386 && !defined BRIM_TARGET_X86_64
 
-ST_FUNC int tcc_tool_cross(char **argv, int option)
+ST_FUNC int brim_tool_cross(char **argv, int option)
 {
-    fprintf(stderr, "tcc -m%d not implemented\n", option);
+    fprintf(stderr, "brim -m%d not implemented\n", option);
     return 1;
 }
 
@@ -509,7 +509,7 @@ ST_FUNC int tcc_tool_cross(char **argv, int option)
  */
 static char *quote_win32(const char *s)
 {
-    char *o, *r = tcc_malloc(2 * strlen(s) + 3);   /* max-esc, quotes, \0 */
+    char *o, *r = brim_malloc(2 * strlen(s) + 3);   /* max-esc, quotes, \0 */
     int cbs = 0, quoted = !*s;  /* consecutive backslashes before current */
 
     for (o = r; *s; *o++ = *s++) {
@@ -546,18 +546,18 @@ static int execvp_win32(const char *prog, char **argv)
 #define execvp execvp_win32
 #endif /* _WIN32 */
 
-ST_FUNC int tcc_tool_cross(char **argv, int target)
+ST_FUNC int brim_tool_cross(char **argv, int target)
 {
     char program[4096];
     char *a0 = argv[0];
-    int prefix = tcc_basename(a0) - a0;
+    int prefix = brim_basename(a0) - a0;
 
     snprintf(program, sizeof program,
         "%.*s%s"
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         "-win32"
 #endif
-        "-tcc"
+        "-brim"
 #ifdef _WIN32
         ".exe"
 #endif
@@ -565,13 +565,13 @@ ST_FUNC int tcc_tool_cross(char **argv, int target)
 
     if (strcmp(a0, program))
         execvp(argv[0] = program, argv);
-    fprintf(stderr, "tcc: could not run '%s'\n", program);
+    fprintf(stderr, "brim: could not run '%s'\n", program);
     return 1;
 }
 
-#endif /* TCC_TARGET_I386 && TCC_TARGET_X86_64 */
+#endif /* BRIM_TARGET_I386 && BRIM_TARGET_X86_64 */
 /* -------------------------------------------------------------- */
-/* enable commandline wildcard expansion (tcc -o x.exe *.c) */
+/* enable commandline wildcard expansion (brim -o x.exe *.c) */
 
 #ifdef _WIN32
 const int _CRT_glob = 1;
@@ -584,7 +584,7 @@ const int _dowildcard = 1;
 /* generate xxx.d file */
 
 static char *escape_target_dep(const char *s) {
-    char *res = tcc_malloc(strlen(s) * 2 + 1);
+    char *res = brim_malloc(strlen(s) * 2 + 1);
     int j;
     for (j = 0; *s; s++, j++) {
         if (is_space(*s)) {
@@ -596,7 +596,7 @@ static char *escape_target_dep(const char *s) {
     return res;
 }
 
-ST_FUNC int gen_makedeps(TCCState *s1, const char *target, const char *filename)
+ST_FUNC int gen_makedeps(BRIMState *s1, const char *target, const char *filename)
 {
     FILE *depout;
     char buf[1024];
@@ -606,7 +606,7 @@ ST_FUNC int gen_makedeps(TCCState *s1, const char *target, const char *filename)
     if (!filename) {
         /* compute filename automatically: dir/file.o -> dir/file.d */
         snprintf(buf, sizeof buf, "%.*s.d",
-            (int)(tcc_fileextension(target) - target), target);
+            (int)(brim_fileextension(target) - target), target);
         filename = buf;
     }
 
@@ -616,11 +616,11 @@ ST_FUNC int gen_makedeps(TCCState *s1, const char *target, const char *filename)
         /* XXX return err codes instead of error() ? */
         depout = fopen(filename, "w");
     if (!depout)
-        return tcc_error_noabort("could not open '%s'", filename);
+        return brim_error_noabort("could not open '%s'", filename);
     if (s1->verbose)
         printf("<- %s\n", filename);
 
-    escaped_targets = tcc_malloc(s1->nb_target_deps * sizeof(*escaped_targets));
+    escaped_targets = brim_malloc(s1->nb_target_deps * sizeof(*escaped_targets));
     num_targets = 0;
     for (i = 0; i<s1->nb_target_deps; ++i) {
         for (k = 0; k < i; ++k)
@@ -642,8 +642,8 @@ ST_FUNC int gen_makedeps(TCCState *s1, const char *target, const char *filename)
             fprintf(depout, "%s:\n", escaped_targets[i]);
     }
     for (i = 0; i < num_targets; ++i)
-        tcc_free(escaped_targets[i]);
-    tcc_free(escaped_targets);
+        brim_free(escaped_targets[i]);
+    brim_free(escaped_targets);
     fclose(depout);
     return 0;
 }

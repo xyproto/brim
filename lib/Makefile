@@ -1,5 +1,5 @@
 #
-# Tiny C Compiler Makefile for libtcc1.a
+# Tiny C Compiler Makefile for libbrim1.a
 #
 
 TOP = ..
@@ -10,23 +10,23 @@ X = $(if $(CROSS_TARGET),$(CROSS_TARGET)-)
 XCFG = $(or $(findstring -win,$T),-unx)
 S = $(if $(findstring yes,$(SILENT)),@$(info * $@))
 
-TCC = $(TOP)/$(X)tcc$(EXESUF)
-XTCC ?= $(TOP)/$(X)tcc$(EXESUF)
-XCC = $(XTCC)
-XAR = $(XTCC) -ar
+BRIM = $(TOP)/$(X)brim$(EXESUF)
+XBRIM ?= $(TOP)/$(X)brim$(EXESUF)
+XCC = $(XBRIM)
+XAR = $(XBRIM) -ar
 XFLAGS-unx = -B$(TOPSRC)
 XFLAGS-win = -B$(TOPSRC)/win32 -I$(TOPSRC)/include
 XFLAGS = $(XFLAGS$(XCFG))
 BFLAGS = -bt
 
-# in order to use gcc, type: make <target>-libtcc1-usegcc=yes
-arm-libtcc1-usegcc ?= no
+# in order to use gcc, type: make <target>-libbrim1-usegcc=yes
+arm-libbrim1-usegcc ?= no
 
 # This makes bounds checking 40%..60% faster.
-#x86_64-libtcc1-usegcc=yes
-#i386-libtcc1-usegcc=yes
+#x86_64-libbrim1-usegcc=yes
+#i386-libbrim1-usegcc=yes
 
-ifeq "$($(T)-libtcc1-usegcc)" "yes"
+ifeq "$($(T)-libbrim1-usegcc)" "yes"
  XCC = $(CC)
  XAR = $(AR)
  XFLAGS = $(CFLAGS) -fPIC -fno-omit-frame-pointer -Wno-unused-function -Wno-unused-variable
@@ -35,9 +35,9 @@ endif
 
 XFLAGS += -I$(TOP)
 
-I386_O = libtcc1.o $(COMMON_O)
-X86_64_O = libtcc1.o $(COMMON_O)
-ARM_O = libtcc1.o armeabi.o armflush.o $(COMMON_O)
+I386_O = libbrim1.o $(COMMON_O)
+X86_64_O = libbrim1.o $(COMMON_O)
+ARM_O = libbrim1.o armeabi.o armflush.o $(COMMON_O)
 ARM64_O = lib-arm64.o $(COMMON_O)
 RISCV64_O = lib-arm64.o $(COMMON_O)
 COMMON_O = stdatomic.o atomic.o builtin.o alloca.o alloca-bt.o
@@ -55,7 +55,7 @@ $(Cbt)COMMON_O += bt-exe.o bt-log.o
 $(Cbt)WIN_O += bt-dll.o
 $(Cbc)COMMON_O += bcheck.o
 
-# not in libtcc1.a
+# not in libbrim1.a
 EXTRA_O = runmain.o bt-exe.o bt-dll.o bt-log.o bcheck.o
 
 OBJ-i386 = $(I386_O) pic86.o $(LIN_O)
@@ -76,22 +76,22 @@ OBJ-arm-wince = $(ARM_O) $(WIN_O)
 OBJ-riscv64 = $(RISCV64_O) armflush.o $(LIN_O)
 
 OBJ-extra = $(filter $(EXTRA_O),$(OBJ-$T))
-OBJ-libtcc1 = $(addprefix $(X),$(filter-out $(OBJ-extra),$(OBJ-$T)))
+OBJ-libbrim1 = $(addprefix $(X),$(filter-out $(OBJ-extra),$(OBJ-$T)))
 
-ALL = $(addprefix $(TOP)/,$(X)libtcc1.a $(OBJ-extra))
+ALL = $(addprefix $(TOP)/,$(X)libbrim1.a $(OBJ-extra))
 
 all: $(ALL)
 
-$(TOP)/$(X)libtcc1.a : $(OBJ-libtcc1) $(TCC)
-	$S$(XAR) rcs $@ $(OBJ-libtcc1)
+$(TOP)/$(X)libbrim1.a : $(OBJ-libbrim1) $(BRIM)
+	$S$(XAR) rcs $@ $(OBJ-libbrim1)
 
-$(X)%.o : %.c $(TCC)
+$(X)%.o : %.c $(BRIM)
 	$S$(XCC) -c $< -o $@ $(XFLAGS)
 
-$(X)%.o : %.S $(TCC)
+$(X)%.o : %.S $(BRIM)
 	$S$(XCC) -c $< -o $@ $(XFLAGS)
 
-$(TOP)/%.o : %.c $(TCC)
+$(TOP)/%.o : %.c $(BRIM)
 	$S$(XCC) -c $< -o $@ $(XFLAGS)
 
 $(TOP)/bcheck.o : XFLAGS += $(BFLAGS)
@@ -100,7 +100,7 @@ $(X)crt1w.o : crt1.c
 $(X)wincrt1w.o : wincrt1.c
 
 # don't try to make it
-$(TCC) : ;
+$(BRIM) : ;
 
 clean :
-	rm -f *.o $(addprefix $(TOP)/,*libtcc1.a $(EXTRA_O))
+	rm -f *.o $(addprefix $(TOP)/,*libbrim1.a $(EXTRA_O))

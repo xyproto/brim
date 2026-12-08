@@ -15,17 +15,17 @@ then
   exit 1
 fi
 
-if [ -z "$TCC_SOURCE_PATH" ]
+if [ -z "$BRIM_SOURCE_PATH" ]
 then
-  if [ -f "include/tccdefs.h" ]
+  if [ -f "include/brimdefs.h" ]
   then
-    TCC_SOURCE_PATH="."
-  elif [ -f "../include/tccdefs.h" ]
+    BRIM_SOURCE_PATH="."
+  elif [ -f "../include/brimdefs.h" ]
   then
-    TCC_SOURCE_PATH=".."
-  elif [ -f "../tinycc/include/tccdefs.h" ]
+    BRIM_SOURCE_PATH=".."
+  elif [ -f "../tinycc/include/brimdefs.h" ]
   then
-    TCC_SOURCE_PATH="../tinycc"
+    BRIM_SOURCE_PATH="../tinycc"
   fi
 fi
 
@@ -40,25 +40,25 @@ fi
 
 if [ -z "$CC" ]
 then
-  if [ -z "$TCC_SOURCE_PATH" ]
+  if [ -z "$BRIM_SOURCE_PATH" ]
   then
-      echo "tcc not found."
-      echo "define TCC_SOURCE_PATH to point to the tcc source path"
+      echo "brim not found."
+      echo "define BRIM_SOURCE_PATH to point to the brim source path"
       exit 1
   fi
 
-  TCC="./tcc -B. -I$TCC_SOURCE_PATH/ -I$TCC_SOURCE_PATH/include -DNO_TRAMPOLINES"
+  BRIM="./brim -B. -I$BRIM_SOURCE_PATH/ -I$BRIM_SOURCE_PATH/include -DNO_TRAMPOLINES"
 else
-  TCC="$CC -O1 -Wno-implicit-int $CFLAGS"
+  BRIM="$CC -O1 -Wno-implicit-int $CFLAGS"
 fi
 
-rm -f tcc.sum tcc.fail
+rm -f brim.sum brim.fail
 nb_ok="0"
 nb_skipped="0"
 nb_failed="0"
 nb_exe_failed="0"
 
-# skip some failed tests not implemented in tcc
+# skip some failed tests not implemented in brim
 # builtin: gcc "__builtins_*"
 # ieee: gcc "__builtins_*" in the ieee directory
 # complex: C99 "_Complex" and gcc "__complex__"
@@ -79,13 +79,13 @@ skip_misc="20000120-2.c mipscop-1.c mipscop-2.c mipscop-3.c mipscop-4.c
 cd "$old_pwd"
 
 for src in $TESTSUITE_PATH/compile/*.c ; do
-  echo $TCC -o $RUNTIME_DIR/tst.o -c $src
-  if $TCC -o $RUNTIME_DIR/tst.o -c $src 2>&1 | grep 'cannot use local functions' >/dev/null 2>&1
+  echo $BRIM -o $RUNTIME_DIR/tst.o -c $src
+  if $BRIM -o $RUNTIME_DIR/tst.o -c $src 2>&1 | grep 'cannot use local functions' >/dev/null 2>&1
   then
     result="SKIP"
     nb_skipped=$(( $nb_skipped + 1 ))
   else
-    $TCC -o $RUNTIME_DIR/tst.o -c $src >> tcc.fail 2>&1
+    $BRIM -o $RUNTIME_DIR/tst.o -c $src >> brim.fail 2>&1
     if [ "$?" = "0" ] ; then
       result="PASS"
       nb_ok=$(( $nb_ok + 1 ))
@@ -103,7 +103,7 @@ for src in $TESTSUITE_PATH/compile/*.c ; do
       fi
     fi
   fi
-  echo "$result: $src"  >> tcc.sum
+  echo "$result: $src"  >> brim.sum
 done
 
 if [ -f "$RUNTIME_DIR/tst.o" ]
@@ -112,15 +112,15 @@ then
 fi
 
 for src in $TESTSUITE_PATH/execute/*.c  $TESTSUITE_PATH/execute/ieee/*.c ; do
-  echo $TCC $src -o $RUNTIME_DIR/tst -lm
-  if $TCC $src -o $RUNTIME_DIR/tst -lm 2>&1 | grep 'cannot use local functions' >/dev/null 2>&1
+  echo $BRIM $src -o $RUNTIME_DIR/tst -lm
+  if $BRIM $src -o $RUNTIME_DIR/tst -lm 2>&1 | grep 'cannot use local functions' >/dev/null 2>&1
   then
     result="SKIP"
     nb_skipped=$(( $nb_skipped + 1 ))
   else
-    $TCC $src -o $RUNTIME_DIR/tst -lm >> tcc.fail 2>&1
+    $BRIM $src -o $RUNTIME_DIR/tst -lm >> brim.fail 2>&1
     if [ "$?" = "0" ] ; then
-      if $RUNTIME_DIR/tst >> tcc.fail 2>&1
+      if $RUNTIME_DIR/tst >> brim.fail 2>&1
       then
         result="PASS"
         nb_ok=$(( $nb_ok + 1 ))
@@ -142,7 +142,7 @@ for src in $TESTSUITE_PATH/execute/*.c  $TESTSUITE_PATH/execute/ieee/*.c ; do
       fi
     fi
   fi
-  echo "$result: $src"  >> tcc.sum
+  echo "$result: $src"  >> brim.sum
 done
 
 if [ -f "$RUNTIME_DIR/tst.o" ]
@@ -154,11 +154,11 @@ then
     rm -f "$RUNTIME_DIR/tst"
 fi
 
-echo "$nb_ok test(s) ok." >> tcc.sum
+echo "$nb_ok test(s) ok." >> brim.sum
 echo "$nb_ok test(s) ok."
-echo "$nb_skipped test(s) skipped." >> tcc.sum
+echo "$nb_skipped test(s) skipped." >> brim.sum
 echo "$nb_skipped test(s) skipped."
-echo "$nb_failed test(s) failed." >> tcc.sum
+echo "$nb_failed test(s) failed." >> brim.sum
 echo "$nb_failed test(s) failed."
-echo "$nb_exe_failed test(s) exe failed." >> tcc.sum
+echo "$nb_exe_failed test(s) exe failed." >> brim.sum
 echo "$nb_exe_failed test(s) exe failed."

@@ -1,5 +1,5 @@
-#!/usr/local/bin/tcc -run
-#include <tcclib.h>
+#!/usr/local/bin/brim -run
+#include <brimlib.h>
 
 int main()
 {

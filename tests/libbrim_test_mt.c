@@ -1,5 +1,5 @@
 /*
- * Multi-thread Test for libtcc
+ * Multi-thread Test for libbrim
  */
 
 #ifndef FIB
@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <setjmp.h>
-#include "libtcc.h"
+#include "libbrim.h"
 
 #define M 20 /* number of states */
 #define F(n) (n % 20 + 2) /* fib argument */
@@ -73,7 +73,7 @@ int add(int a, int b)
     char lbl[] = "#line " str(__LINE__) " " str(__FILE__) "\n\n"
 
 PROG(my_program)
-"#include <tcclib.h>\n" /* include the "Simple libc header for TCC" */
+"#include <brimlib.h>\n" /* include the "Simple libc header for BRIM" */
 "int add(int a, int b);\n"
 "int fib(int n)\n"
 "{\n"
@@ -96,21 +96,21 @@ PROG(my_program)
 
 int g_argc; char **g_argv;
 
-void parse_args(TCCState *s)
+void parse_args(BRIMState *s)
 {
     int i;
-    /* if tcclib.h and libtcc1.a are not installed, where can we find them */
+    /* if brimlib.h and libbrim1.a are not installed, where can we find them */
     for (i = 1; i < g_argc; ++i) {
         char *a = g_argv[i];
         if (a[0] == '-') {
             if (a[1] == 'B')
-                tcc_set_lib_path(s, a+2);
+                brim_set_lib_path(s, a+2);
             else if (a[1] == 'I')
-                tcc_add_include_path(s, a+2);
+                brim_add_include_path(s, a+2);
             else if (a[1] == 'L')
-                tcc_add_library_path(s, a+2);
+                brim_add_library_path(s, a+2);
             else if (a[1] == 'D')
-                tcc_define_symbol(s, a+2, NULL);
+                brim_define_symbol(s, a+2, NULL);
         }
     }
 }
@@ -138,36 +138,36 @@ int backtrace_func(
 #endif
 }
 
-TCCState *new_state(int w)
+BRIMState *new_state(int w)
 {
-    TCCState *s = tcc_new();
+    BRIMState *s = brim_new();
     if (!s) {
-        fprintf(stderr, __FILE__ ": could not create tcc state\n");
+        fprintf(stderr, __FILE__ ": could not create brim state\n");
         exit(1);
     }
-    tcc_set_error_func(s, stdout, handle_error);
+    brim_set_error_func(s, stdout, handle_error);
     parse_args(s);
     if (0 == (w & 1))
-        tcc_set_options(s, "-w");
+        brim_set_options(s, "-w");
     if (w & 2) {
-        tcc_set_options(s, "-bt");
-        tcc_define_symbol(s, "N_CRASH", str(M/2));
+        brim_set_options(s, "-bt");
+        brim_define_symbol(s, "N_CRASH", str(M/2));
     } else
-        tcc_define_symbol(s, "N_CRASH", "-1000");
-    tcc_set_output_type(s, TCC_OUTPUT_MEMORY);
+        brim_define_symbol(s, "N_CRASH", "-1000");
+    brim_set_output_type(s, BRIM_OUTPUT_MEMORY);
     return s;
 }
 
-void *reloc_state(TCCState *s, const char *entry)
+void *reloc_state(BRIMState *s, const char *entry)
 {
     void *func;
-    tcc_add_symbol(s, "add", add);
-    tcc_add_symbol(s, "printf", printf);
-    if (tcc_relocate(s) < 0) {
-        fprintf(stderr, __FILE__ ": could not relocate tcc state.\n");
+    brim_add_symbol(s, "add", add);
+    brim_add_symbol(s, "printf", printf);
+    if (brim_relocate(s) < 0) {
+        fprintf(stderr, __FILE__ ": could not relocate brim state.\n");
         return NULL;
     }
-    func = tcc_get_symbol(s, entry);
+    func = brim_get_symbol(s, entry);
     if (!func)
         fprintf(stderr, __FILE__ ": could not get entry symbol.\n");
     return func;
@@ -176,7 +176,7 @@ void *reloc_state(TCCState *s, const char *entry)
 /* work with several states at the same time */
 int state_test(int w)
 {
-    TCCState *s[M];
+    BRIMState *s[M];
     int (*funcs[M])(int);
     int n;
     jmp_buf jb;
@@ -186,17 +186,17 @@ int state_test(int w)
         if (a < M)
             s[a] = new_state(w);
         if (b < M)
-            if (tcc_compile_string(s[b], my_program) == -1)
+            if (brim_compile_string(s[b], my_program) == -1)
                 break;
         if (c < M)
             funcs[c] = reloc_state(s[c], "foo");
         if (d < M && funcs[d]) {
-            tcc_set_backtrace_func(s[d], &d, backtrace_func);
-            if (0 == tcc_setjmp(s[d], jb, funcs[d]))
+            brim_set_backtrace_func(s[d], &d, backtrace_func);
+            if (0 == brim_setjmp(s[d], jb, funcs[d]))
                 funcs[d](F(d));
         }
         if (e < M)
-            tcc_delete(s[e]);
+            brim_delete(s[e]);
     }
     return 0;
 }
@@ -204,7 +204,7 @@ int state_test(int w)
 /* simple compilation in threads */
 TF_TYPE(thread_test_simple, vn)
 {
-    TCCState *s;
+    BRIMState *s;
     int (*func)(int);
     int ret;
     int n = (size_t)vn;
@@ -212,24 +212,24 @@ TF_TYPE(thread_test_simple, vn)
 
     s = new_state(0); /* '2' for exceptions */
     sleep_ms(1);
-    ret = tcc_compile_string(s, my_program);
+    ret = brim_compile_string(s, my_program);
     sleep_ms(1);
     if (ret >= 0) {
         func = reloc_state(s, "foo");
-        tcc_set_backtrace_func(s, &n, backtrace_func);
+        brim_set_backtrace_func(s, &n, backtrace_func);
         if (func) {
-            if (0 == tcc_setjmp(s, jb, func))
+            if (0 == brim_setjmp(s, jb, func))
                 func(F(n));
         }
     }
-    tcc_delete(s);
+    brim_delete(s);
     return 0;
 }
 
 /* more complex compilation in threads */
 TF_TYPE(thread_test_complex, vn)
 {
-    TCCState *s;
+    BRIMState *s;
     int ret;
     int n = (size_t)vn;
     char *argv[30], b[10];
@@ -250,24 +250,24 @@ TF_TYPE(thread_test_complex, vn)
 
     s = new_state(1);
     sleep_ms(2);
-    ret = tcc_add_file(s, argv[0]);
+    ret = brim_add_file(s, argv[0]);
     sleep_ms(3);
     if (ret == 0)
-        tcc_run(s, argc, argv);
-    tcc_delete(s);
+        brim_run(s, argc, argv);
+    brim_delete(s);
     fflush(stdout);
     return 0;
 }
 
-void time_tcc(int n, const char *src)
+void time_brim(int n, const char *src)
 {
-    TCCState *s;
+    BRIMState *s;
     int ret, i = 0;
     while (i++ < n) {
         s = new_state(1);
         printf(" %d", i), fflush(stdout);
-        ret = tcc_add_file(s, src);
-        tcc_delete(s);
+        ret = brim_add_file(s, src);
+        brim_delete(s);
         if (ret < 0)
             exit(1);
     }
@@ -293,7 +293,7 @@ int main(int argc, char **argv)
     g_argv = argv;
 
     if (argc < 2) {
-        fprintf(stderr, "usage: libtcc_test_mt tcc.c <options>\n");
+        fprintf(stderr, "usage: libbrim_test_mt brim.c <options>\n");
         return 1;
     }
 
@@ -320,7 +320,7 @@ int main(int argc, char **argv)
         //}}
 #endif
 #if 1
-    printf("running tcc.c in threads to run fib\n "), fflush(stdout);
+    printf("running brim.c in threads to run fib\n "), fflush(stdout);
     t = getclock_ms();
     for (n = 0; n < M; ++n)
         create_thread(thread_test_complex, n);
@@ -328,16 +328,16 @@ int main(int argc, char **argv)
     printf("\n (%u ms)\n", getclock_ms() - t);
 #endif
 #if 1
-    printf("compiling tcc.c 10 times\n "), fflush(stdout);
+    printf("compiling brim.c 10 times\n "), fflush(stdout);
     t = getclock_ms();
-    time_tcc(10, argv[1]);
+    time_brim(10, argv[1]);
     printf("\n (%u ms)\n", getclock_ms() - t), fflush(stdout);
 #endif
     return 0;
 }
 
 #else
-#include <tcclib.h>
+#include <brimlib.h>
 #ifdef _WIN32
 # ifndef _WIN64
     __declspec(stdcall)

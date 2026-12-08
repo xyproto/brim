@@ -1,5 +1,5 @@
 /*
- *  TCCPE.C - PE file output for the Tiny C Compiler
+ *  BRIMPE.C - PE file output for the Tiny C Compiler
  *
  *  Copyright (c) 2005-2007 grischka
  *
@@ -18,7 +18,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-#include "tcc.h"
+#include "brim.h"
 
 #define PE_MERGE_DATA 1
 #define PE_PRINT_SECTIONS 0
@@ -29,7 +29,7 @@
 #include <sys/stat.h> /* chmod() */
 #endif
 
-#if defined TCC_TARGET_X86_64
+#if defined BRIM_TARGET_X86_64
 # define REL_TYPE_DIRECT R_X86_64_64
 # define R_XXX_THUNKFIX R_X86_64_PC32
 # define R_XXX_RELATIVE R_X86_64_RELATIVE
@@ -43,7 +43,7 @@
 # define DLLCHARACTERISTICS 0
 # define OS_VER 0x0400
 
-#elif defined TCC_TARGET_ARM
+#elif defined BRIM_TARGET_ARM
 # define REL_TYPE_DIRECT R_ARM_ABS32
 # define R_XXX_THUNKFIX R_ARM_ABS32
 # define R_XXX_RELATIVE R_ARM_RELATIVE
@@ -58,7 +58,7 @@
 # define DLLCHARACTERISTICS 0
 # define OS_VER 0x0400
 
-#elif defined TCC_TARGET_ARM64
+#elif defined BRIM_TARGET_ARM64
 # define REL_TYPE_DIRECT R_AARCH64_ABS64
 # define R_XXX_THUNKFIX R_AARCH64_ABS64
 # define R_XXX_RELATIVE R_AARCH64_RELATIVE
@@ -72,7 +72,7 @@
 # define OS_VER 0x0602
 # define DLLCHARACTERISTICS 0x8160
 
-#elif defined TCC_TARGET_I386
+#elif defined BRIM_TARGET_I386
 # define REL_TYPE_DIRECT R_386_32
 # define R_XXX_THUNKFIX R_386_32
 # define R_XXX_RELATIVE R_386_RELATIVE
@@ -302,7 +302,7 @@ typedef struct _IMAGE_BASE_RELOCATION {
 /* ----------------------------------------------------------- */
 
 #ifndef IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE
-  /* allow self-host build with tcc 0.9.27 - doesn't have this in winnt.h */
+  /* allow self-host build with brim 0.9.27 - doesn't have this in winnt.h */
   #define IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE 0x0040
 #endif
 
@@ -398,7 +398,7 @@ struct pe_import_info {
 };
 
 struct pe_info {
-    TCCState *s1;
+    BRIMState *s1;
     Section *reloc;
     Section *thunk;
     Section *coffsym;
@@ -439,7 +439,7 @@ struct pe_info {
 
 /* --------------------------------------------*/
 
-static const char *pe_export_name(TCCState *s1, ElfW(Sym) *sym)
+static const char *pe_export_name(BRIMState *s1, ElfW(Sym) *sym)
 {
     const char *name = (char*)symtab_section->link->data + sym->st_name;
     if (s1->leading_underscore && name[0] == '_' && !(sym->st_other & ST_PE_STDCALL))
@@ -542,7 +542,7 @@ struct syment
 
 static void pe_add_coffsym(struct pe_info *pe)
 {
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
     ElfSym *esym;
     struct syment *se;
     int n;
@@ -594,14 +594,14 @@ static void pe_add_coffsym(struct pe_info *pe)
 
 /* Run cv2pdb, available at https://github.com/rainers/cv2pdb.  It reads
    and strips the dwarf info and creates a <exename>.pdb file instead */
-static void pe_create_pdb(TCCState *s1, const char *exename)
+static void pe_create_pdb(BRIMState *s1, const char *exename)
 {
     char buf[300]; int r;
     snprintf(buf, sizeof buf, "cv2pdb.exe \"%s\"", exename);
     r = system(buf);
-    strcpy(tcc_fileextension(strcpy(buf, exename)), ".pdb");
+    strcpy(brim_fileextension(strcpy(buf, exename)), ".pdb");
     if (r) {
-        tcc_error_noabort("could not create '%s'\n(need working cv2pdb from https://github.com/rainers/cv2pdb)", buf);
+        brim_error_noabort("could not create '%s'\n(need working cv2pdb from https://github.com/rainers/cv2pdb)", buf);
     } else if (s1->verbose) {
         printf("<- %s\n", buf);
     }
@@ -700,14 +700,14 @@ static int pe_write(struct pe_info *pe)
     DWORD file_offset;
     struct section_info *si;
     IMAGE_SECTION_HEADER *psh;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
 
     if (s1->do_debug)
         pe_add_coffsym(pe);
 
     pe->op = fopen(pe->filename, "wb");
     if (NULL == pe->op)
-        return tcc_error_noabort("could not write '%s': %s", pe->filename, strerror(errno));
+        return brim_error_noabort("could not write '%s': %s", pe->filename, strerror(errno));
 
     pe->sizeofheaders = pe_file_align(pe,
         sizeof (struct pe_header)
@@ -885,7 +885,7 @@ static struct import_symbol *pe_add_import(struct pe_info *pe, int sym_index)
         p = pe->imp_info[i];
         goto found_dll;
     }
-    p = tcc_mallocz(sizeof *p);
+    p = brim_mallocz(sizeof *p);
     p->dll_index = dll_index;
     dynarray_add(&pe->imp_info, &pe->imp_count, p);
 
@@ -894,7 +894,7 @@ found_dll:
     if (-1 != i)
         return p->symbols[i];
 
-    s = tcc_mallocz(sizeof *s);
+    s = brim_mallocz(sizeof *s);
     dynarray_add(&p->symbols, &p->sym_count, s);
     s->sym_index = sym_index;
     return s;
@@ -916,7 +916,7 @@ static void pe_build_imports(struct pe_info *pe)
     int thk_ptr, ent_ptr, dll_ptr, sym_cnt, i;
     DWORD rva_base = pe->thunk->sh_addr - pe->imagebase;
     int ndlls = pe->imp_count;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
 
     for (sym_cnt = i = 0; i < ndlls; ++i)
         sym_cnt += pe->imp_info[i]->sym_count;
@@ -944,7 +944,7 @@ static void pe_build_imports(struct pe_info *pe)
 
         dllindex = p->dll_index;
         if (dllindex)
-            name = tcc_basename((dllref = s1->loaded_dlls[dllindex-1])->name);
+            name = brim_basename((dllref = s1->loaded_dlls[dllindex-1])->name);
         else
             name = "", dllref = NULL;
 
@@ -974,9 +974,9 @@ static void pe_build_imports(struct pe_info *pe)
                 if (dllref)
                     v = 0, ordinal = imp_sym->st_value; /* ordinal from pe_load_def */
                 else
-                    ordinal = 0, v = imp_sym->st_value; /* address from tcc_add_symbol() */
+                    ordinal = 0, v = imp_sym->st_value; /* address from brim_add_symbol() */
 
-#ifdef TCC_IS_NATIVE
+#ifdef BRIM_IS_NATIVE
                 if (pe->type == PE_RUN) {
                     if (dllref) {
                         if ( !dllref->handle )
@@ -984,7 +984,7 @@ static void pe_build_imports(struct pe_info *pe)
                         v = (ADDR3264)GetProcAddress(dllref->handle, ordinal?(char*)0+ordinal:name);
                     }
                     if (!v)
-                        tcc_error_noabort("could not resolve symbol '%s'", name);
+                        brim_error_noabort("could not resolve symbol '%s'", name);
                 } else
 #endif
                 if (ordinal) {
@@ -1031,7 +1031,7 @@ static void pe_build_exports(struct pe_info *pe)
     IMAGE_EXPORT_DIRECTORY *hdr;
     int sym_count, ord;
     struct pe_sort_sym **sorted, *p;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
 
     FILE *op;
     char buf[260];
@@ -1046,7 +1046,7 @@ static void pe_build_exports(struct pe_info *pe)
         sym = (ElfW(Sym)*)symtab_section->data + sym_index;
         name = pe_export_name(s1, sym);
         if (sym->st_other & ST_PE_EXPORT) {
-            p = tcc_malloc(sizeof *p);
+            p = brim_malloc(sizeof *p);
             p->index = sym_index;
             p->name = name;
             dynarray_add(&sorted, &sym_count, p);
@@ -1065,7 +1065,7 @@ static void pe_build_exports(struct pe_info *pe)
     qsort (sorted, sym_count, sizeof *sorted, sym_cmp);
 
     pe_align_section(pe->thunk, 16);
-    dllname = tcc_basename(pe->filename);
+    dllname = brim_basename(pe->filename);
 
     base_o = pe->thunk->data_offset;
     func_o = base_o + sizeof(IMAGE_EXPORT_DIRECTORY);
@@ -1087,10 +1087,10 @@ static void pe_build_exports(struct pe_info *pe)
 #if 1
     /* automatically write exports to <output-filename>.def */
     pstrcpy(buf, sizeof buf, pe->filename);
-    strcpy(tcc_fileextension(buf), ".def");
+    strcpy(brim_fileextension(buf), ".def");
     op = fopen(buf, "wb");
     if (NULL == op) {
-        tcc_error_noabort("could not create '%s': %s", buf, strerror(errno));
+        brim_error_noabort("could not create '%s': %s", buf, strerror(errno));
     } else {
         fprintf(op, "LIBRARY %s\n\nEXPORTS\n", dllname);
         if (s1->verbose)
@@ -1131,7 +1131,7 @@ static void pe_build_reloc (struct pe_info *pe)
     ElfW_Rel *rel, *rel_end;
     Section *s = NULL, *sr;
     struct pe_reloc_header *hdr;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
     int dwarf = 0, n;
 
     sh_addr = offset = block_ptr = count = i = 0;
@@ -1193,7 +1193,7 @@ static void pe_build_reloc (struct pe_info *pe)
 /* ------------------------------------------------------------- */
 static void pe_build_tls(struct pe_info *pe, Section *s)
 {
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
     IMAGE_TLS_DIRECTORY *d;
     int c, n;
 
@@ -1271,7 +1271,7 @@ static int pe_assign_addresses (struct pe_info *pe)
     int *sec_order, *sec_cls;
     struct section_info *si;
     Section *s;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
 
     if (PE_DLL == pe->type
         || (s1->pe_dll_characteristics & IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE))
@@ -1280,7 +1280,7 @@ static int pe_assign_addresses (struct pe_info *pe)
     //pe->thunk = new_section(s1, ".iedat", SHT_PROGBITS, SHF_ALLOC);
 
     nbs = s1->nb_sections;
-    sec_order = tcc_mallocz(2 * sizeof (int) * nbs);
+    sec_order = brim_mallocz(2 * sizeof (int) * nbs);
     sec_cls = sec_order + nbs;
     for (i = 1; i < nbs; ++i) {
         s = s1->sections[i];
@@ -1323,7 +1323,7 @@ static int pe_assign_addresses (struct pe_info *pe)
         if (si)
             goto add_section;
 
-        si = tcc_mallocz(sizeof *si);
+        si = brim_mallocz(sizeof *si);
         dynarray_add(&pe->sec_info, &pe->sec_count, si);
 
         strcpy(si->name, s->name);
@@ -1386,7 +1386,7 @@ add_section:
     }
     s1->verbose = 2;
 #endif
-    tcc_free(sec_order);
+    brim_free(sec_order);
     return 0;
 }
 
@@ -1395,7 +1395,7 @@ static int pe_check_symbols(struct pe_info *pe)
 {
     int sym_index, sym_end;
     int ret = 0;
-    TCCState *s1 = pe->s1;
+    BRIMState *s1 = pe->s1;
 
     pe_align_section(text_section, 8);
 
@@ -1465,13 +1465,13 @@ static int pe_check_symbols(struct pe_info *pe)
                     is->thk_offset = offset;
 
                     /* add the 'jmp IAT[x]' instruction */
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
                     p = section_ptr_add(text_section, 8+4); // room for code and address
                     write32le(p + 0, 0xE59FC000); // arm code ldr ip, [pc] ; PC+8+0 = 0001xxxx
                     write32le(p + 4, 0xE59CF000); // arm code ldr pc, [ip]
                     put_elf_reloc(symtab_section, text_section,
                         offset + 8, R_XXX_THUNKFIX, is->iat_index); // offset to IAT position
-#elif defined(TCC_TARGET_ARM64)
+#elif defined(BRIM_TARGET_ARM64)
                     p = section_ptr_add(text_section, 24);
                     write32le(p + 0, 0x58000090); /* ldr x16, [pc, #16] */
                     write32le(p + 4, 0xf9400210); /* ldr x16, [x16] */
@@ -1482,14 +1482,14 @@ static int pe_check_symbols(struct pe_info *pe)
 #else
                     p = section_ptr_add(text_section, 8);
                     write16le(p, 0x25FF);
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
                     write32le(p + 2, (DWORD)-4);
 #endif
                     put_elf_reloc(symtab_section, text_section, 
                         offset + 2, R_XXX_THUNKFIX, is->iat_index);
 #endif
                 }
-                /* tcc_realloc might have altered sym's address */
+                /* brim_realloc might have altered sym's address */
                 sym = (ElfW(Sym) *)symtab_section->data + sym_index;
                 /* patch the original symbol */
                 sym->st_value = offset;
@@ -1498,7 +1498,7 @@ static int pe_check_symbols(struct pe_info *pe)
 
             } else { /* STT_OBJECT */
                 if (0 == _imp_)
-                    ret = tcc_error_noabort("symbol '%s' is missing __declspec(dllimport)", name);
+                    ret = brim_error_noabort("symbol '%s' is missing __declspec(dllimport)", name);
                 /* original symbol will be patched later in pe_build_imports */
                 sym->st_value = is->iat_index; /* chain potential alias */
                 is->iat_index = sym_index;
@@ -1637,7 +1637,7 @@ static void pe_print_section(FILE * f, Section * s)
     fprintf(f, "\n\n");
 }
 
-static void pe_print_sections(TCCState *s1, const char *fname)
+static void pe_print_sections(BRIMState *s1, const char *fname)
 {
     Section *s;
     FILE *f;
@@ -1654,7 +1654,7 @@ static void pe_print_sections(TCCState *s1, const char *fname)
 
 /* ------------------------------------------------------------- */
 
-ST_FUNC int pe_putimport(TCCState *s1, int dllindex, const char *name, addr_t value)
+ST_FUNC int pe_putimport(BRIMState *s1, int dllindex, const char *name, addr_t value)
 {
     return set_elf_sym(
         s1->dynsymtab_section,
@@ -1736,7 +1736,7 @@ found:
         goto the_end;
     k = ied.NumberOfNames;
     if (k) {
-        namep = tcc_malloc(l = k * sizeof *namep);
+        namep = brim_malloc(l = k * sizeof *namep);
         if (!read_mem(fd, ied.AddressOfNames - ref, namep, l))
             goto the_end;
         for (i = l = 0; i < k; ++i) {
@@ -1746,7 +1746,7 @@ found:
             do {
                 if (0 == l) {
                     if (n + 1000 >= n0)
-                        p = tcc_realloc(p, n0 += 1000);
+                        p = brim_realloc(p, n0 += 1000);
                     if ((l = read(fd, p + n, 1000 - 1)) <= 0)
                         goto the_end;
                 }
@@ -1758,9 +1758,9 @@ found:
 the_end_0:
     ret = 0;
 the_end:
-    tcc_free(namep);
+    brim_free(namep);
     if (ret && p)
-        tcc_free(p), p = NULL;
+        brim_free(p), p = NULL;
     *pp = p;
     return ret;
 }
@@ -1770,7 +1770,7 @@ the_end:
  *  as generated by 'windres.exe -O coff ...'.
  */
 
-static int pe_load_res(TCCState *s1, int fd)
+static int pe_load_res(BRIMState *s1, int fd)
 {
     struct pe_rsrc_header hdr;
     Section *rsrc_section;
@@ -1847,12 +1847,12 @@ static char *get_token(char **s, char *f)
     return p;
 }
 
-static int pe_load_def(TCCState *s1, int fd)
+static int pe_load_def(BRIMState *s1, int fd)
 {
     int state = 0, ret = -1, dllindex = 0, ord;
     char dllname[80], *buf, *line, *p, *x, next;
 
-    buf = tcc_load_text(fd);
+    buf = brim_load_text(fd);
     if (!buf)
         return ret;
 
@@ -1865,7 +1865,7 @@ static int pe_load_def(TCCState *s1, int fd)
             if (0 != stricmp(p, "LIBRARY") || next == '\n')
                 goto quit;
             pstrcpy(dllname, sizeof dllname, get_token(&line, &next));
-            if (!*tcc_fileextension(dllname))
+            if (!*brim_fileextension(dllname))
                 pstrcat(dllname, sizeof dllname, ".dll");
             ++state;
             break;
@@ -1875,7 +1875,7 @@ static int pe_load_def(TCCState *s1, int fd)
             ++state;
             break;
         case 2:
-            dllindex = tcc_add_dllref(s1, dllname, 0)->index;
+            dllindex = brim_add_dllref(s1, dllname, 0)->index;
             ++state;
             /* fall through */
         default:
@@ -1897,16 +1897,16 @@ skip:
     }
     ret = 0;
 quit:
-    tcc_free(buf);
+    brim_free(buf);
     return ret;
 }
 
 /* ------------------------------------------------------------- */
 
-static int pe_load_dll(TCCState *s1, int fd, const char *filename)
+static int pe_load_dll(BRIMState *s1, int fd, const char *filename)
 {
     char *p, *q;
-    DLLReference *ref = tcc_add_dllref(s1, filename, 0);
+    DLLReference *ref = brim_add_dllref(s1, filename, 0);
     if (ref->found)
         return 0;
     if (get_dllexports(fd, &p))
@@ -1914,16 +1914,16 @@ static int pe_load_dll(TCCState *s1, int fd, const char *filename)
     if (p) {
         for (q = p; *q; q += 1 + strlen(q))
             pe_putimport(s1, ref->index, q, 0);
-        tcc_free(p);
+        brim_free(p);
     }
     return 0;
 }
 
-ST_FUNC int pe_load_file(struct TCCState *s1, int fd, const char *filename)
+ST_FUNC int pe_load_file(struct BRIMState *s1, int fd, const char *filename)
 {
     int ret = -1;
     char buf[10];
-    if (0 == strcmp(tcc_fileextension(filename), ".def"))
+    if (0 == strcmp(brim_fileextension(filename), ".def"))
         ret = pe_load_def(s1, fd);
     else if (pe_load_res(s1, fd) == 0)
         ret = 0;
@@ -1932,7 +1932,7 @@ ST_FUNC int pe_load_file(struct TCCState *s1, int fd, const char *filename)
     return ret;
 }
 
-PUB_FUNC int tcc_get_dllexports(const char *filename, char **pp)
+PUB_FUNC int brim_get_dllexports(const char *filename, char **pp)
 {
     int ret, fd = open(filename, O_RDONLY | O_BINARY);
     if (fd < 0)
@@ -1943,8 +1943,8 @@ PUB_FUNC int tcc_get_dllexports(const char *filename, char **pp)
 }
 
 /* ------------------------------------------------------------- */
-#ifdef TCC_TARGET_X86_64
-static unsigned pe_add_unwind_info(TCCState *s1)
+#ifdef BRIM_TARGET_X86_64
+static unsigned pe_add_unwind_info(BRIMState *s1)
 {
     if (NULL == s1->uw_pdata) {
         s1->uw_pdata = find_section(s1, ".pdata");
@@ -1980,7 +1980,7 @@ static unsigned pe_add_unwind_info(TCCState *s1)
 
 ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack)
 {
-    TCCState *s1 = tcc_state;
+    BRIMState *s1 = brim_state;
     Section *pd;
     unsigned o, n, d;
     struct /* _RUNTIME_FUNCTION */ {
@@ -2004,7 +2004,7 @@ ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack)
         put_elf_reloc(symtab_section, pd, o, R_XXX_RELATIVE, s1->uw_sym);
 }
 
-#elif defined(TCC_TARGET_ARM64)
+#elif defined(BRIM_TARGET_ARM64)
 /* ARM64 unwind codes:
    save_fplr_x: 10iiiiii  - stp x29,lr,[sp,#-(i+1)*8]!
    set_fp:      11100001  - mov x29,sp
@@ -2012,7 +2012,7 @@ ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack)
    alloc_m:     11000iii xxxxxxxx - sub sp,sp,#X*16 (up to 32KB)
    end:         11100100  - end of unwind codes
 */
-static Section *pe_add_unwind_info(TCCState *s1)
+static Section *pe_add_unwind_info(BRIMState *s1)
 {
     Section *s;
 
@@ -2033,7 +2033,7 @@ static Section *pe_add_unwind_info(TCCState *s1)
 
 ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack)
 {
-    TCCState *s1 = tcc_state;
+    BRIMState *s1 = brim_state;
     Section *pd, *xd;
     unsigned o, d, code_bytes, func_len;
     unsigned char *q;
@@ -2081,18 +2081,18 @@ ST_FUNC void pe_add_unwind_data(unsigned start, unsigned end, unsigned stack)
 }
 #endif
 /* ------------------------------------------------------------- */
-#if defined(TCC_TARGET_X86_64) || defined(TCC_TARGET_ARM64)
+#if defined(BRIM_TARGET_X86_64) || defined(BRIM_TARGET_ARM64)
 #define PE_STDSYM(n,s) n
 #else
 #define PE_STDSYM(n,s) "_" n s
 #endif
 
-static void pe_add_runtime(TCCState *s1, struct pe_info *pe)
+static void pe_add_runtime(BRIMState *s1, struct pe_info *pe)
 {
     const char *start_symbol;
     int pe_type;
 
-    if (TCC_OUTPUT_DLL == s1->output_type) {
+    if (BRIM_OUTPUT_DLL == s1->output_type) {
         pe_type = PE_DLL;
         start_symbol = PE_STDSYM("__dllstart","@12");
     } else {
@@ -2117,7 +2117,7 @@ static void pe_add_runtime(TCCState *s1, struct pe_info *pe)
                 pe_type = PE_GUI;
         }
 
-        if (TCC_OUTPUT_MEMORY == s1->output_type && !s1->nostdlib)
+        if (BRIM_OUTPUT_MEMORY == s1->output_type && !s1->nostdlib)
             start_symbol = run_symbol;
     }
     if (s1->elf_entryname) {
@@ -2128,25 +2128,25 @@ static void pe_add_runtime(TCCState *s1, struct pe_info *pe)
             ++start_symbol;
     }
 
-#ifdef CONFIG_TCC_BACKTRACE
+#ifdef CONFIG_BRIM_BACKTRACE
     if (s1->do_backtrace) {
-#ifdef CONFIG_TCC_BCHECK
-        if (s1->do_bounds_check && s1->output_type != TCC_OUTPUT_DLL)
-            tcc_add_support(s1, "bcheck.o");
+#ifdef CONFIG_BRIM_BCHECK
+        if (s1->do_bounds_check && s1->output_type != BRIM_OUTPUT_DLL)
+            brim_add_support(s1, "bcheck.o");
 #endif
-        if (s1->output_type == TCC_OUTPUT_EXE)
-            tcc_add_support(s1, "bt-exe.o");
-        if (s1->output_type == TCC_OUTPUT_DLL)
-            tcc_add_support(s1, "bt-dll.o");
-        if (s1->output_type != TCC_OUTPUT_DLL)
-            tcc_add_support(s1, "bt-log.o");
-        tcc_add_btstub(s1);
+        if (s1->output_type == BRIM_OUTPUT_EXE)
+            brim_add_support(s1, "bt-exe.o");
+        if (s1->output_type == BRIM_OUTPUT_DLL)
+            brim_add_support(s1, "bt-dll.o");
+        if (s1->output_type != BRIM_OUTPUT_DLL)
+            brim_add_support(s1, "bt-log.o");
+        brim_add_btstub(s1);
     }
 #endif
 
-    /* grab the startup code from libtcc1.a */
-#ifdef TCC_IS_NATIVE
-    if (TCC_OUTPUT_MEMORY != s1->output_type || s1->run_main)
+    /* grab the startup code from libbrim1.a */
+#ifdef BRIM_IS_NATIVE
+    if (BRIM_OUTPUT_MEMORY != s1->output_type || s1->run_main)
 #endif
     set_global_sym(s1, start_symbol, NULL, 0);
 
@@ -2155,29 +2155,29 @@ static void pe_add_runtime(TCCState *s1, struct pe_info *pe)
             "msvcrt", "kernel32", "", "user32", "gdi32", NULL
         };
         const char * const *pp, *p;
-        if (TCC_LIBTCC1[0])
-            tcc_add_support(s1, TCC_LIBTCC1);
-        s1->static_link = 0; /* no static crt for tcc */
+        if (BRIM_LIBBRIM1[0])
+            brim_add_support(s1, BRIM_LIBBRIM1);
+        s1->static_link = 0; /* no static crt for brim */
         for (pp = libs; 0 != (p = *pp); ++pp) {
             if (*p)
-                tcc_add_library(s1, p);
+                brim_add_library(s1, p);
             else if (PE_DLL != pe_type && PE_GUI != pe_type)
                 break;
         }
     }
 
-    /* need this for 'tccelf.c:relocate_sections()' */
-    if (TCC_OUTPUT_DLL == s1->output_type)
-        s1->output_type = TCC_OUTPUT_EXE;
-    if (TCC_OUTPUT_MEMORY == s1->output_type)
+    /* need this for 'brimelf.c:relocate_sections()' */
+    if (BRIM_OUTPUT_DLL == s1->output_type)
+        s1->output_type = BRIM_OUTPUT_EXE;
+    if (BRIM_OUTPUT_MEMORY == s1->output_type)
         pe_type = PE_RUN;
     pe->type = pe_type;
 }
 
-ST_FUNC int pe_setsubsy(TCCState *s1, const char *arg)
+ST_FUNC int pe_setsubsy(BRIMState *s1, const char *arg)
 {
     static const struct subsy { const char* p; int v; } x[] = {
-#if defined(TCC_TARGET_I386) || defined(TCC_TARGET_X86_64) || defined(TCC_TARGET_ARM64)
+#if defined(BRIM_TARGET_I386) || defined(BRIM_TARGET_X86_64) || defined(BRIM_TARGET_ARM64)
         { "native", 1 },
         { "gui", 2 },
         { "windows", 2 },
@@ -2187,7 +2187,7 @@ ST_FUNC int pe_setsubsy(TCCState *s1, const char *arg)
         { "efiboot", 11 },
         { "efiruntime", 12 },
         { "efirom", 13 },
-#elif defined(TCC_TARGET_ARM)
+#elif defined(BRIM_TARGET_ARM)
         { "wince", 9 },
 #endif
         { 0, -1 }};
@@ -2202,7 +2202,7 @@ ST_FUNC int pe_setsubsy(TCCState *s1, const char *arg)
     }
 }
 
-static void pe_set_options(TCCState * s1, struct pe_info *pe)
+static void pe_set_options(BRIMState * s1, struct pe_info *pe)
 {
     if (PE_DLL == pe->type) {
         /* XXX: check if is correct for arm-pe target */
@@ -2211,7 +2211,7 @@ static void pe_set_options(TCCState * s1, struct pe_info *pe)
         pe->imagebase = IMAGE_BASE_EXE;
     }
 
-#if defined(TCC_TARGET_ARM)
+#if defined(BRIM_TARGET_ARM)
     /* we use "console" subsystem by default */
     pe->subsystem = 9;
 #else
@@ -2245,7 +2245,7 @@ static void pe_set_options(TCCState * s1, struct pe_info *pe)
         pe->imagebase = s1->text_addr;
 }
 
-ST_FUNC int pe_output_file(TCCState *s1, const char *filename)
+ST_FUNC int pe_output_file(BRIMState *s1, const char *filename)
 {
     struct pe_info pe;
 
@@ -2254,10 +2254,10 @@ ST_FUNC int pe_output_file(TCCState *s1, const char *filename)
     pe.s1 = s1;
     s1->filetype = 0;
 
-#ifdef CONFIG_TCC_BCHECK
-    tcc_add_bcheck(s1);
+#ifdef CONFIG_BRIM_BCHECK
+    brim_add_bcheck(s1);
 #endif
-    tcc_add_pragma_libs(s1);
+    brim_add_pragma_libs(s1);
     pe_add_runtime(s1, &pe);
     resolve_common_syms(s1);
     pe_set_options(s1, &pe);
@@ -2278,11 +2278,11 @@ ST_FUNC int pe_output_file(TCCState *s1, const char *filename)
         pe_write(&pe);
     } else {
         /* -run */
-#ifdef TCC_IS_NATIVE
+#ifdef BRIM_IS_NATIVE
         pe.thunk = data_section;
         pe_build_imports(&pe);
         s1->run_main = pe.start_symbol;
-#if defined(TCC_TARGET_X86_64) || defined(TCC_TARGET_ARM64)
+#if defined(BRIM_TARGET_X86_64) || defined(BRIM_TARGET_ARM64)
         s1->uw_pdata = find_section(s1, ".pdata");
 #endif
 #endif
@@ -2292,7 +2292,7 @@ done:
     pe_free_imports(&pe);
 #if PE_PRINT_SECTIONS
     if (g_debug & 8)
-        pe_print_sections(s1, "tcc.log");
+        pe_print_sections(s1, "brim.log");
 #endif
     return s1->nb_errors ? -1 : 0;
 }

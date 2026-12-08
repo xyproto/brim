@@ -1,11 +1,11 @@
 /* ------------------------------------------------------------- */
 /* for linking rt_printline and the signal/exception handler
-   from tccrun.c into executables. */
+   from brimrun.c into executables. */
 
-#define CONFIG_TCC_BACKTRACE_ONLY
+#define CONFIG_BRIM_BACKTRACE_ONLY
 #define ONE_SOURCE 0
-#define pstrcpy tcc_pstrcpy
-#include "../tccrun.c"
+#define pstrcpy brim_pstrcpy
+#include "../brimrun.c"
 
 #ifndef _WIN32
 # define __declspec(n)

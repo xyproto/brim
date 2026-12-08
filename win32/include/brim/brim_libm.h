@@ -1,10 +1,10 @@
-#ifndef _TCC_LIBM_H_
-#define _TCC_LIBM_H_
+#ifndef _BRIM_LIBM_H_
+#define _BRIM_LIBM_H_
 
 #include "../math.h"
 #include "../stdint.h"
 
-/* TCC uses 8 bytes for double and long double, so effectively the l variants
+/* BRIM uses 8 bytes for double and long double, so effectively the l variants
  * are never used. For now, they just run the normal (double) variant.
  */
 
@@ -86,44 +86,44 @@ __CRT_INLINE int __cdecl __signbitl (long double x) {
 
 /* fmin*, fmax* */
 
-#define TCCFP_FMIN_EVAL (isnan(x) ? y :                                      \
+#define BRIMFP_FMIN_EVAL (isnan(x) ? y :                                      \
                          isnan(y) ? x :                                      \
                          (signbit(x) != signbit(y)) ? (signbit(x) ? x : y) : \
                          x < y ? x : y)
 
 __CRT_INLINE double __cdecl fmin (double x, double y) {
-  return TCCFP_FMIN_EVAL;
+  return BRIMFP_FMIN_EVAL;
 }
 
 __CRT_INLINE float __cdecl fminf (float x, float y) {
-  return TCCFP_FMIN_EVAL;
+  return BRIMFP_FMIN_EVAL;
 }
 
 __CRT_INLINE long double __cdecl fminl (long double x, long double y) {
-  return TCCFP_FMIN_EVAL;
+  return BRIMFP_FMIN_EVAL;
 }
 
-#define TCCFP_FMAX_EVAL (isnan(x) ? y :                                      \
+#define BRIMFP_FMAX_EVAL (isnan(x) ? y :                                      \
                          isnan(y) ? x :                                      \
                          (signbit(x) != signbit(y)) ? (signbit(x) ? y : x) : \
                          x < y ? y : x)
 
 __CRT_INLINE double __cdecl fmax (double x, double y) {
-  return TCCFP_FMAX_EVAL;
+  return BRIMFP_FMAX_EVAL;
 }
 
 __CRT_INLINE float __cdecl fmaxf (float x, float y) {
-  return TCCFP_FMAX_EVAL;
+  return BRIMFP_FMAX_EVAL;
 }
 
 __CRT_INLINE long double __cdecl fmaxl (long double x, long double y) {
-  return TCCFP_FMAX_EVAL;
+  return BRIMFP_FMAX_EVAL;
 }
 
 
 /* *round* */
 
-#define TCCFP_FORCE_EVAL(x) do {  \
+#define BRIMFP_FORCE_EVAL(x) do {  \
   volatile typeof(x) __x;         \
   __x = (x);                      \
 } while(0)
@@ -139,7 +139,7 @@ __CRT_INLINE double __cdecl round (double x) {
     x = -x;
   if (e < 0x3ff-1) {
     /* raise inexact if x!=0 */
-    TCCFP_FORCE_EVAL(x + 0x1p52);
+    BRIMFP_FORCE_EVAL(x + 0x1p52);
     return 0*u.f;
   }
   y = (double)(x + 0x1p52) - 0x1p52 - x;
@@ -189,7 +189,7 @@ __CRT_INLINE double __cdecl asinh(double x) {
   if (e >= 0x3ff + 26) x = log(x) + 0.693147180559945309;
   else if (e >= 0x3ff + 1) x = log(2*x + 1 / (sqrt(x*x + 1) + x)); /* |x|>=2 */
   else if (e >= 0x3ff - 26) x = log1p(x + x*x / (sqrt(x*x + 1) + 1));
-  else TCCFP_FORCE_EVAL(x + 0x1p120f);
+  else BRIMFP_FORCE_EVAL(x + 0x1p120f);
   return s ? -x : x;
 }
 
@@ -206,7 +206,7 @@ __CRT_INLINE double __cdecl atanh(double x) {
   unsigned e = u.i >> 52 & 0x7ff, s = u.i >> 63;
   u.i &= -1ull / 2, x = u.f;
   if (e < 0x3ff - 1) {
-    if (e < 0x3ff - 32) { if (e == 0) TCCFP_FORCE_EVAL((float)x); }
+    if (e < 0x3ff - 32) { if (e == 0) BRIMFP_FORCE_EVAL((float)x); }
     else x = 0.5 * log1p(2*x + 2*x*x / (1 - x)); /* |x| < 0.5 */
   } else x = 0.5 * log1p(2*(x / (1 - x))); /* avoid overflow */
   return s ? -x : x;
@@ -615,4 +615,4 @@ __CRT_INLINE long double __cdecl lgammal(long double x) {
   return lgamma(x);
 }
 
-#endif /* _TCC_LIBM_H_ */
+#endif /* _BRIM_LIBM_H_ */

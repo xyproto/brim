@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# tcc configure script (c) 2003 Fabrice Bellard
+# brim configure script (c) 2003 Fabrice Bellard
 
 # set temporary file name
 # if test ! -z "$TMPDIR" ; then
@@ -11,7 +11,7 @@
 #     TMPDIR1="/tmp"
 # fi
 #
-# bashism: TMPN="${TMPDIR1}/tcc-conf-${RANDOM}-$$-${RANDOM}.c"
+# bashism: TMPN="${TMPDIR1}/brim-conf-${RANDOM}-$$-${RANDOM}.c"
 
 TMPN="./conftest-$$"
 TMPH=$TMPN.h
@@ -21,7 +21,7 @@ prefix=""
 execprefix=""
 bindir=""
 libdir=""
-tccdir=""
+brimdir=""
 includedir=""
 mandir=""
 infodir=""
@@ -35,10 +35,10 @@ mingw32="no"
 LIBSUF=".a"
 EXESUF=""
 DLLSUF=".so"
-tcc_sysincludepaths=""
-tcc_libpaths=""
-tcc_crtprefix=""
-tcc_elfinterp=""
+brim_sysincludepaths=""
+brim_libpaths=""
+brim_crtprefix=""
+brim_elfinterp=""
 triplet=
 confvars=
 suggest="yes"
@@ -99,7 +99,7 @@ for opt do
   ;;
   --exec-prefix=*) assign_opt "$opt" execprefix
   ;;
-  --tccdir=*) assign_opt "$opt"
+  --brimdir=*) assign_opt "$opt"
   ;;
   --bindir=*) assign_opt "$opt"
   ;;
@@ -135,13 +135,13 @@ for opt do
   ;;
   --extra-libs=*) assign_opt "$opt" extralibs
   ;;
-  --sysincludepaths=*) assign_opt "$opt" tcc_sysincludepaths
+  --sysincludepaths=*) assign_opt "$opt" brim_sysincludepaths
   ;;
-  --libpaths=*) assign_opt "$opt" tcc_libpaths
+  --libpaths=*) assign_opt "$opt" brim_libpaths
   ;;
-  --crtprefix=*) assign_opt "$opt" tcc_crtprefix
+  --crtprefix=*) assign_opt "$opt" brim_crtprefix
   ;;
-  --elfinterp=*) assign_opt "$opt" tcc_elfinterp
+  --elfinterp=*) assign_opt "$opt" brim_elfinterp
   ;;
   --triplet=*) assign_opt "$opt"
   ;;
@@ -161,7 +161,7 @@ for opt do
   ;;
   --with-selinux) confvars_set selinux
   ;;
-  --tcc-switches=*) assign_opt "$opt" tcc_switches
+  --brim-switches=*) assign_opt "$opt" brim_switches
   ;;
   --config-mingw32) mingw32=yes
   ;;
@@ -190,10 +190,10 @@ Standard options:
 			   [same as prefix]
   --bindir=DIR             user executables in DIR [EPREFIX/bin]
   --libdir=DIR             object code libraries in DIR [EPREFIX/lib]
-  --tccdir=DIR             installation directory [EPREFIX/lib/tcc]
+  --brimdir=DIR             installation directory [EPREFIX/lib/brim]
   --includedir=DIR         C header files in DIR [PREFIX/include]
   --sharedir=DIR           documentation root DIR [PREFIX/share]
-  --docdir=DIR             documentation in DIR [SHAREDIR/doc/tcc]
+  --docdir=DIR             documentation in DIR [SHAREDIR/doc/brim]
   --mandir=DIR             man documentation in DIR [SHAREDIR/man]
   --infodir=DIR            info documentation in DIR [SHAREDIR/info]
    -q                      be quiet
@@ -207,10 +207,10 @@ Advanced options (experts only):
   --extra-ldflags=         specify linker options [$LDFLAGS]
 
   --debug                  include debug info with resulting binaries
-  --disable-static         make libtcc.so instead of libtcc.a
-  --enable-static          make libtcc.a instead of libtcc.dll (win32)
-  --disable-rpath          disable use of -rpath with libtcc.so
-  --with-selinux           use mmap for executable memory (tcc -run)
+  --disable-static         make libbrim.so instead of libbrim.a
+  --enable-static          make libbrim.a instead of libbrim.dll (win32)
+  --disable-rpath          disable use of -rpath with libbrim.so
+  --with-selinux           use mmap for executable memory (brim -run)
   --enable-cross           build all cross compilers (see also 'make help')
 
   --sysincludepaths=...    specify system include paths, colon separated
@@ -218,18 +218,18 @@ Advanced options (experts only):
   --crtprefix=...          specify locations of crt?.o, colon separated
   --elfinterp=...          specify elf interpreter
   --triplet=...            specify system library/include directory triplet
-  --tcc-switches=...       specify implicit switches passed to tcc
+  --brim-switches=...       specify implicit switches passed to brim
 
   --config-uClibc,-musl    enable system specific configurations
   --config-mingw32[=yes|no] build on windows using msys, busybox, etc.
   --config-backtrace=no    disable stack backtraces (with -run or -bt)
   --config-bcheck=no       disable bounds checker (-b)
-  --config-predefs=no      do not compile tccdefs.h, instead just include
+  --config-predefs=no      do not compile brimdefs.h, instead just include
   --config-new_macho=no|yes force apple object format (autodetect osx <= 10)
   --config-new_dtags=yes   use new ELF DTAGs (DT_RUNPATH instead of DT_RPATH)
   --config-codesign=no     do not use codesign on apple to sign executables
   --config-dwarf=x         use dwarf debug info instead of stabs (x=2..5)
-  --config-pie             let tcc generate position independent executables
+  --config-pie             let brim generate position independent executables
 
 Cross build options (experimental):
   --cpu=CPU                target CPU [$cpu]
@@ -367,8 +367,8 @@ case $targetos in
         cc=`command -v cc`
         cc=`readlink $cc || echo clang`
       fi
-      tcc_usrinclude="`xcrun --show-sdk-path`/usr/include"
-      default tcc_sysincludepaths "{B}/include:$tcc_usrinclude"
+      brim_usrinclude="`xcrun --show-sdk-path`/usr/include"
+      default brim_sysincludepaths "{B}/include:$brim_usrinclude"
       if test "${confvars%new_macho*}" = "${confvars}"; then
           # if new_macho was not specified and (known) ver <= 10, use old (=no)
           osxver=$(sw_vers -productVersion 2>/dev/null)  # X.Y.Z
@@ -376,7 +376,7 @@ case $targetos in
           [ "${osxver:-11}" -ge 11 ] || confvars_set new_macho=no
       fi
     fi
-    # on OSX M1 with --cpu=x86_64, build a tcc to run under rosetta entirely
+    # on OSX M1 with --cpu=x86_64, build a brim to run under rosetta entirely
     if test "$cpu" = x86_64 && test "$cpu_sys" = arm64; then
         CFLAGS="$CFLAGS -arch $cpu"
         LDFLAGS="$LDFLAGS -arch $cpu"
@@ -403,22 +403,22 @@ case $targetos in
       i386) default triplet "i686-linux-android" ;;
     esac
     test "${cpu%64}" != "${cpu}" && S="64" || S=""
-    default tcc_sysincludepaths "{B}/include:{R}/include:{R}/include/${triplet}"
-    default tcc_libpaths "{B}:{R}/lib:/system/lib${S}"
-    default tcc_crtprefix "{R}/lib"
-    default tcc_elfinterp "/system/bin/linker${S}"
-    default tcc_switches "-Wl,-rpath=$sysroot/lib"
+    default brim_sysincludepaths "{B}/include:{R}/include:{R}/include/${triplet}"
+    default brim_libpaths "{B}:{R}/lib:/system/lib${S}"
+    default brim_crtprefix "{R}/lib"
+    default brim_elfinterp "/system/bin/linker${S}"
+    default brim_switches "-Wl,-rpath=$sysroot/lib"
     ;;
   WIN32)
     mingw32="yes"
     confvars="WIN32 $confvars"  # WIN32 intentionally first (commit 729918ef)
-    default prefix "C:/Program Files/tcc"
-    default tccdir "${prefix}"
-    default bindir "${tccdir}"
-    default docdir "${tccdir}/doc"
-    default libdir "${tccdir}/libtcc"
-    # set tccdir at runtime from executable path
-    test "$tccdir" = "$bindir" && tccdir_auto="yes"
+    default prefix "C:/Program Files/brim"
+    default brimdir "${prefix}"
+    default bindir "${brimdir}"
+    default docdir "${brimdir}/doc"
+    default libdir "${brimdir}/libbrim"
+    # set brimdir at runtime from executable path
+    test "$brimdir" = "$bindir" && brimdir_auto="yes"
     # chech $cc to avoid mingw gcc dependencies such as 'libgcc_s_dw2-1.dll'
     # (no confirmed $cc_name yet, and also will never have if cross compiling)
     test "${cc%gcc*}" = "$cc" || default LDFLAGS "-static"
@@ -438,7 +438,7 @@ if test "$mingw32" = "no"; then
   default execprefix   "${prefix}"
   default libdir       "${execprefix}/lib"
   default bindir       "${execprefix}/bin"
-  default tccdir       "${libdir}/tcc"
+  default brimdir       "${libdir}/brim"
   default includedir   "${prefix}/include"
   default sharedir     "${prefix}/share"
   default docdir       "${sharedir}/doc"
@@ -461,8 +461,8 @@ else
   if test -z "$build_cross"; then
     echo "configure: error: '$cc' failed to compile conftest.c."
   fi
-  if test "${cc%tcc*}" != "$cc"; then
-    cc_name="tcc"
+  if test "${cc%brim*}" != "$cc"; then
+    cc_name="brim"
   elif test "${cc%clang*}" != "$cc"; then
     cc_name="clang"
   fi
@@ -480,8 +480,8 @@ if test -z "$build_cross"; then
       if test -z "$triplet"; then
         case $cpu in x86_64|arm64|riscv64)
           if test -f "/usr/lib64/crti.o" ; then
-            default tcc_libpaths "{B}:/usr/lib64"
-            default tcc_crtprefix "/usr/lib64"
+            default brim_libpaths "{B}:/usr/lib64"
+            default brim_crtprefix "/usr/lib64"
           fi
         esac
       fi
@@ -531,7 +531,7 @@ if test "$cpu" = "arm"; then
 fi
 
 # a final configuration tuning
-if test "$cc_name" != "tcc"; then
+if test "$cc_name" != "brim"; then
   OPT1="-Wdeclaration-after-statement" #-fno-strict-aliasing
   # we want -Wno- but gcc does not always reject unknown -Wno- options
   if test "$cc_name" = "clang"; then
@@ -549,7 +549,7 @@ if test "$cc_name" != "tcc"; then
   # cat cc_msg.txt
   # echo $CFLAGS
   rm -f cc_msg.txt a.out
-else # cc is tcc
+else # cc is brim
   test "$ar_set" || ar="$cc -ar"
 fi
 
@@ -557,7 +557,7 @@ fcho() { if test -n "$2"; then echo "$1$2"; fi }
 
 if test -z "$quiet"; then
 fcho "Binary directory    " "$bindir"
-fcho "TinyCC directory    " "$tccdir"
+fcho "TinyCC directory    " "$brimdir"
 fcho "Library directory   " "$libdir"
 fcho "Include directory   " "$includedir"
 fcho "Manual directory    " "$mandir"
@@ -570,11 +570,11 @@ echo "C compiler          $cc ($gcc_major.$gcc_minor)"
 echo "Target OS           $targetos"
 echo "CPU                 $cpu"
 fcho "Triplet             " "$triplet"
-fcho "Libs                " "$tcc_libpaths"
-fcho "Sysinclude          " "$tcc_sysincludepaths"
-fcho "Crt                 " "$tcc_crtprefix"
-fcho "Elfinterp           " "$tcc_elfinterp"
-fcho "Switches            " "$tcc_switches"
+fcho "Libs                " "$brim_libpaths"
+fcho "Sysinclude          " "$brim_sysincludepaths"
+fcho "Crt                 " "$brim_crtprefix"
+fcho "Elfinterp           " "$brim_elfinterp"
+fcho "Switches            " "$brim_switches"
 fcho "Config              " "${confvars# }"
 echo "Creating config.mak and config.h"
 fi
@@ -585,7 +585,7 @@ cat >config.mak <<EOF
 # Automatically generated by configure - do not modify
 prefix=$prefix
 bindir=\$(DESTDIR)$bindir
-tccdir=\$(DESTDIR)$tccdir
+brimdir=\$(DESTDIR)$brimdir
 libdir=\$(DESTDIR)$libdir
 includedir=\$(DESTDIR)$includedir
 mandir=\$(DESTDIR)$mandir
@@ -637,18 +637,18 @@ print_num() {
 cat >$TMPH <<EOF
 /* Automatically generated by configure - do not modify */
 
-#define TCC_VERSION "$version"
+#define BRIM_VERSION "$version"
 
 #define CC_NAME CC_$cc_name
 #define GCC_MAJOR $gcc_major
 #define GCC_MINOR $gcc_minor
 
-#if !(TCC_TARGET_I386 || TCC_TARGET_X86_64 || TCC_TARGET_ARM\
- || TCC_TARGET_ARM64 || TCC_TARGET_RISCV64 || TCC_TARGET_C67)
+#if !(BRIM_TARGET_I386 || BRIM_TARGET_X86_64 || BRIM_TARGET_ARM\
+ || BRIM_TARGET_ARM64 || BRIM_TARGET_RISCV64 || BRIM_TARGET_C67)
 EOF
 
 predefs=1
-# options that are applied only to the native tcc
+# options that are applied only to the native brim
 for v in $cpu $confvars ; do
   if test "${v%=*}" = "$v"; then
     v="$v=yes"
@@ -657,70 +657,70 @@ for v in $cpu $confvars ; do
   echo "$R" >> config.mak
   case "$R" in
     # CPU
-    CONFIG_i386=yes)        print_num TCC_TARGET_I386 1 ;;
-    CONFIG_x86_64=yes)      print_num TCC_TARGET_X86_64 1 ;;
-    CONFIG_arm64=yes)       print_num TCC_TARGET_ARM64 1 ;;
-    CONFIG_riscv64=yes)     print_num TCC_TARGET_RISCV64 1 ;;
-    CONFIG_arm=yes)         print_num TCC_TARGET_ARM 1
-                            print_num CONFIG_TCC_CPUVER "$cpuver" ;;
-    CONFIG_arm_eabihf=yes)  print_num TCC_ARM_EABI 1
-                            print_num TCC_ARM_HARDFLOAT 1 ;;
-    CONFIG_arm_eabi=yes)    print_num TCC_ARM_EABI 1 ;;
-    CONFIG_arm_vfp=yes)     print_num TCC_ARM_VFP 1 ;;
+    CONFIG_i386=yes)        print_num BRIM_TARGET_I386 1 ;;
+    CONFIG_x86_64=yes)      print_num BRIM_TARGET_X86_64 1 ;;
+    CONFIG_arm64=yes)       print_num BRIM_TARGET_ARM64 1 ;;
+    CONFIG_riscv64=yes)     print_num BRIM_TARGET_RISCV64 1 ;;
+    CONFIG_arm=yes)         print_num BRIM_TARGET_ARM 1
+                            print_num CONFIG_BRIM_CPUVER "$cpuver" ;;
+    CONFIG_arm_eabihf=yes)  print_num BRIM_ARM_EABI 1
+                            print_num BRIM_ARM_HARDFLOAT 1 ;;
+    CONFIG_arm_eabi=yes)    print_num BRIM_ARM_EABI 1 ;;
+    CONFIG_arm_vfp=yes)     print_num BRIM_ARM_VFP 1 ;;
     CONFIG_arm_idiv=yes)    print_num __ARM_FEATURE_IDIV 1 ;;
     # OS
-    CONFIG_WIN32=yes)       print_num TCC_TARGET_PE 1 ;;
-    CONFIG_OSX=yes)         print_num TCC_TARGET_MACHO 1 ;;
+    CONFIG_WIN32=yes)       print_num BRIM_TARGET_PE 1 ;;
+    CONFIG_OSX=yes)         print_num BRIM_TARGET_MACHO 1 ;;
     CONFIG_Android=yes)     print_num TARGETOS_ANDROID 1 ;;
     CONFIG_BSD=yes)         print_num TARGETOS_$targetos 1
       case "$targetos" in
-        FreeBSD)    default tcc_elfinterp "/libexec/ld-elf.so.1";;
+        FreeBSD)    default brim_elfinterp "/libexec/ld-elf.so.1";;
         FreeBSD_kernel)
           case "$cpu" in
-          x86_64)   default tcc_elfinterp "/lib/ld-kfreebsd-x86-64.so.1";;
-          *)        default tcc_elfinterp "/lib/ld.so.1";;
+          x86_64)   default brim_elfinterp "/lib/ld-kfreebsd-x86-64.so.1";;
+          *)        default brim_elfinterp "/lib/ld.so.1";;
           esac ;;
-        DragonFly)  default tcc_elfinterp "/usr/libexec/ld-elf.so.2";;
-        NetBSD)     default tcc_elfinterp "/usr/libexec/ld.elf_so";;
-        OpenBSD)    default tcc_elfinterp "/usr/libexec/ld.so";;
+        DragonFly)  default brim_elfinterp "/usr/libexec/ld-elf.so.2";;
+        NetBSD)     default brim_elfinterp "/usr/libexec/ld.elf_so";;
+        OpenBSD)    default brim_elfinterp "/usr/libexec/ld.so";;
       esac
       ;;
-    CONFIG_uClibc=yes)      print_num CONFIG_TCC_UCLIBC 1
-      default tcc_elfinterp "/lib/ld-uClibc.so.0"
+    CONFIG_uClibc=yes)      print_num CONFIG_BRIM_UCLIBC 1
+      default brim_elfinterp "/lib/ld-uClibc.so.0"
       ;;
-    CONFIG_musl=yes)        print_num CONFIG_TCC_MUSL 1
+    CONFIG_musl=yes)        print_num CONFIG_BRIM_MUSL 1
       case "$cpu" in
-        arm64)      default tcc_elfinterp "/lib/ld-musl-aarch64.so.1";;
-        *)          default tcc_elfinterp "/lib/ld-musl-${cpu}.so.1";;
+        arm64)      default brim_elfinterp "/lib/ld-musl-aarch64.so.1";;
+        *)          default brim_elfinterp "/lib/ld-musl-${cpu}.so.1";;
       esac
       ;;
     # other
     CONFIG_selinux=yes)     print_num CONFIG_SELINUX 1 ;;
-    CONFIG_pie=yes)         print_num CONFIG_TCC_PIE 1 ;;
-    CONFIG_pic=yes)         print_num CONFIG_TCC_PIC 1 ;;
+    CONFIG_pie=yes)         print_num CONFIG_BRIM_PIE 1 ;;
+    CONFIG_pic=yes)         print_num CONFIG_BRIM_PIC 1 ;;
     CONFIG_new_dtags=yes)   print_num CONFIG_NEW_DTAGS 1 ;;
     CONFIG_codesign=yes)    print_num CONFIG_CODESIGN 1 ;;
     CONFIG_new_macho=no)    print_num CONFIG_NEW_MACHO 0 ;;
-    CONFIG_bcheck=no)       print_num CONFIG_TCC_BCHECK 0 ;;
-    CONFIG_backtrace=no)    print_num CONFIG_TCC_BACKTRACE 0 ;;
+    CONFIG_bcheck=no)       print_num CONFIG_BRIM_BCHECK 0 ;;
+    CONFIG_backtrace=no)    print_num CONFIG_BRIM_BACKTRACE 0 ;;
     CONFIG_dwarf=*)         print_num CONFIG_DWARF_VERSION ${R#*=} ;;
-    CONFIG_semlock=*)       print_num CONFIG_TCC_SEMLOCK ${R#*=} ;;
+    CONFIG_semlock=*)       print_num CONFIG_BRIM_SEMLOCK ${R#*=} ;;
     CONFIG_predefs=no)      predefs=0 ;;
   esac
 done
 
-print_str CONFIG_TCC_SYSINCLUDEPATHS "$tcc_sysincludepaths"
-print_str CONFIG_TCC_LIBPATHS "$tcc_libpaths"
-print_str CONFIG_TCC_CRTPREFIX "$tcc_crtprefix"
-print_str CONFIG_TCC_ELFINTERP "$tcc_elfinterp"
-print_str CONFIG_TCC_SWITCHES "$tcc_switches"
+print_str CONFIG_BRIM_SYSINCLUDEPATHS "$brim_sysincludepaths"
+print_str CONFIG_BRIM_LIBPATHS "$brim_libpaths"
+print_str CONFIG_BRIM_CRTPREFIX "$brim_crtprefix"
+print_str CONFIG_BRIM_ELFINTERP "$brim_elfinterp"
+print_str CONFIG_BRIM_SWITCHES "$brim_switches"
 print_str CONFIG_TRIPLET "$triplet"
 print_str CONFIG_OS_RELEASE "$os_release"
 echo "#endif" >> $TMPH && echo >> $TMPH
 
 print_str CONFIG_SYSROOT "$sysroot" x
-test "$tccdir_auto" = "yes" || print_str CONFIG_TCCDIR "$tccdir" x
-print_num CONFIG_TCC_PREDEFS "$predefs"
+test "$brimdir_auto" = "yes" || print_str CONFIG_BRIMDIR "$brimdir" x
+print_num CONFIG_BRIM_PREDEFS "$predefs"
 
 diff $TMPH config.h >/dev/null 2>&1
 if test $? -ne 0 ; then

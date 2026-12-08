@@ -29,7 +29,7 @@ TESTS = \
 ifeq ($(CONFIG_backtrace),no)
  TESTS := $(filter-out libtest_mt, $(TESTS))
 else ifneq ($(CONFIG_bcheck),no)
- TESTS += btest test1b tccb
+ TESTS += btest test1b brimb
 endif
 ifeq ($(CONFIG_dll),no)
  TESTS := $(filter-out dlltest, $(TESTS))
@@ -40,20 +40,20 @@ endif
 ifeq (,$(filter i386 x86_64,$(ARCH)))
  TESTS := $(filter-out asm-c-connect-test,$(TESTS))
 endif
-ifeq ($(OS),Windows_NT) # for libtcc_test to find libtcc.dll
+ifeq ($(OS),Windows_NT) # for libbrim_test to find libbrim.dll
  PATH := $(CURDIR)/$(TOP)$(if $(findstring ;,$(PATH)),;,:)$(PATH)
 endif
 ifdef CONFIG_OSX
-LIBS += $(LINK_LIBTCC)
+LIBS += $(LINK_LIBBRIM)
 endif
 ifeq ($(ARCH),arm)
-# tcctest refers to the alignment of functions, and with thumb mode
+# brimtest refers to the alignment of functions, and with thumb mode
 # the low bit of code addresses selects the mode, so the "alignment"
 # of functions via bit masking comes out as 1.  Just disable thumb.
 test.ref: CFLAGS+=-marm
 endif
 ifeq ($(ARCH)$(CONFIG_WIN32),i386)
-# tcctest.c:get_asm_string uses a construct that is checked too strictly
+# brimtest.c:get_asm_string uses a construct that is checked too strictly
 # by GCC in 32bit mode when PIC is enabled.
 test.ref: CFLAGS+=-fno-PIC -fno-PIE -Wl,-z,notext
 endif
@@ -69,17 +69,17 @@ ifneq (,$(filter FreeBSD NetBSD,$(TARGETOS)))
   TESTS += test1
 endif
 
-RUN_TCC = -run $(TOPSRC)/tcc.c $(TCCFLAGS)
+RUN_BRIM = -run $(TOPSRC)/brim.c $(BRIMFLAGS)
 DISAS = objdump -d
 ifdef CONFIG_OSX
-DUMPTCC = (set -x; $(TCC_LOCAL) -vv; otool -L $(TCC_LOCAL); exit 1)
+DUMPBRIM = (set -x; $(BRIM_LOCAL) -vv; otool -L $(BRIM_LOCAL); exit 1)
 else
-DUMPTCC = (set -x; $(TCC_LOCAL) -vv; ldd $(TCC_LOCAL); exit 1)
+DUMPBRIM = (set -x; $(BRIM_LOCAL) -vv; ldd $(BRIM_LOCAL); exit 1)
 endif
 
 all test :
 	@echo ------------ version ------------
-	@$(TCC_LOCAL) -v
+	@$(BRIM_LOCAL) -v
 	@$(MAKE) --no-print-directory -s clean
 	@$(MAKE) --no-print-directory -s -r _all
 	@echo ------- ALL TESTS PASSED --------
@@ -88,97 +88,97 @@ _all : $(TESTS)
 
 hello-exe: ../examples/ex1.c
 	@echo ------------ $@ ------------
-	$(TCC) $< -o hello$(EXESUF) && ./hello$(EXESUF) || $(DUMPTCC)
+	$(BRIM) $< -o hello$(EXESUF) && ./hello$(EXESUF) || $(DUMPBRIM)
 
 hello-run: ../examples/ex1.c
 	@echo ------------ $@ ------------
-	$(TCC) -run $< || $(DUMPTCC)
+	$(BRIM) -run $< || $(DUMPBRIM)
 
-libtes%: libtcc_tes%$(EXESUF)
+libtes%: libbrim_tes%$(EXESUF)
 	@echo ------------ $@ ------------
-	./libtcc_tes$*$(EXESUF) $(TOPSRC)/tcc.c $(TCCFLAGS)
+	./libbrim_tes$*$(EXESUF) $(TOPSRC)/brim.c $(BRIMFLAGS)
 
-libtcc_test$(EXESUF): libtcc_test.c
-	$(CC) -o $@ $< $(CFLAGS) $(-LTCC) $(LIBS)
+libbrim_test$(EXESUF): libbrim_test.c
+	$(CC) -o $@ $< $(CFLAGS) $(-LBRIM) $(LIBS)
 
-libtcc_test_mt$(EXESUF): libtcc_test_mt.c
-	$(CC) -o $@ $< $(CFLAGS) $(-LTCC) $(LIBS)
+libbrim_test_mt$(EXESUF): libbrim_test_mt.c
+	$(CC) -o $@ $< $(CFLAGS) $(-LBRIM) $(LIBS)
 
 %-dir:
 	@echo ------------ $@ ------------
 	$(MAKE) -k -C $*
 
 # test.ref - generate using cc
-test.ref: tcctest.c
-	$(CC) -o tcctest.gcc$(EXESUF) $< $(CFLAGS) -w -O0 -std=gnu99 -fno-omit-frame-pointer
-	./tcctest.gcc$(EXESUF) > $@
+test.ref: brimtest.c
+	$(CC) -o brimtest.gcc$(EXESUF) $< $(CFLAGS) -w -O0 -std=gnu99 -fno-omit-frame-pointer
+	./brimtest.gcc$(EXESUF) > $@
 
 # auto test
-test1 test1b: tcctest.c test.ref
+test1 test1b: brimtest.c test.ref
 	@echo ------------ $@ ------------
-	$(TCC) $(RUN_TCC) -w -run $< > test.out1
+	$(BRIM) $(RUN_BRIM) -w -run $< > test.out1
 	@diff -u test.ref test.out1 && echo "$(AUTO_TEST) OK"
 
-# iterated test2 (compile tcc then compile tcctest.c !)
-test2 test2b: tcctest.c test.ref
+# iterated test2 (compile brim then compile brimtest.c !)
+test2 test2b: brimtest.c test.ref
 	@echo ------------ $@ ------------
-	$(TCC) $(RUN_TCC) $(RUN_TCC) -w -run $< > test.out2
+	$(BRIM) $(RUN_BRIM) $(RUN_BRIM) -w -run $< > test.out2
 	@diff -u test.ref test.out2 && echo "$(AUTO_TEST)2 OK"
 
-# iterated test3 (compile tcc then compile tcc then compile tcctest.c !)
-test3 test3b: tcctest.c test.ref
+# iterated test3 (compile brim then compile brim then compile brimtest.c !)
+test3 test3b: brimtest.c test.ref
 	@echo ------------ $@ ------------
-	$(TCC) $(RUN_TCC) $(RUN_TCC) $(RUN_TCC) -w -run $< > test.out3
+	$(BRIM) $(RUN_BRIM) $(RUN_BRIM) $(RUN_BRIM) -w -run $< > test.out3
 	@diff -u test.ref test.out3 && echo "$(AUTO_TEST)3 OK"
 
 AUTO_TEST = Auto Test
-test%b : TCCFLAGS += -b -bt1
+test%b : BRIMFLAGS += -b -bt1
 test%b : AUTO_TEST = Auto Bound-Test
 
 # binary output test
-test4: tcctest.c test.ref
+test4: brimtest.c test.ref
 	@echo ------------ $@ ------------
 # object + link output
-	$(TCC) -c -o tcctest3.o $<
-	$(TCC) -o tcctest3 tcctest3.o
-	./tcctest3 > test3.out
+	$(BRIM) -c -o brimtest3.o $<
+	$(BRIM) -o brimtest3 brimtest3.o
+	./brimtest3 > test3.out
 	@if diff -u test.ref test3.out ; then echo "Object $(AUTO_TEST) OK"; fi
 # dynamic output
-	$(TCC) -o tcctest1 $<
-	./tcctest1 > test1.out
+	$(BRIM) -o brimtest1 $<
+	./brimtest1 > test1.out
 	@if diff -u test.ref test1.out ; then echo "Dynamic $(AUTO_TEST) OK"; fi
 # dynamic output + bound check
-	$(TCC) -b -o tcctest4 $<
-	./tcctest4 > test4.out
+	$(BRIM) -b -o brimtest4 $<
+	./brimtest4 > test4.out
 	@if diff -u test.ref test4.out ; then echo "BCheck $(AUTO_TEST) OK"; fi
 
-test4_static: tcctest.c test.ref
+test4_static: brimtest.c test.ref
 	@echo ------------ $@ ------------
 # static output.
-	$(TCC) -static -o tcctest2 $<
-	./tcctest2 > test2.out
+	$(BRIM) -static -o brimtest2 $<
+	./brimtest2 > test2.out
 	@if diff -u test.ref test2.out ; then echo "Static $(AUTO_TEST) OK"; fi
 
-# use tcc to create libtcc.so/.dll and the tcc(.exe) frontend and run them
+# use brim to create libbrim.so/.dll and the brim(.exe) frontend and run them
 dlltest:
 	@echo ------------ $@ ------------
-	$(TCC) -DLIBTCC_AS_DLL $(TOPSRC)/libtcc.c $(LIBS) -shared -o libtcc2$(DLLSUF)
-	$(TCC) -DONE_SOURCE=0 $(TOPSRC)/tcc.c libtcc2$(DLLSUF) $(LIBS) -Wl,-rpath=. -o tcc2$(EXESUF)
-	./tcc2$(EXESUF) $(TCCFLAGS) $(RUN_TCC) -run $(TOPSRC)/examples/ex1.c
+	$(BRIM) -DLIBBRIM_AS_DLL $(TOPSRC)/libbrim.c $(LIBS) -shared -o libbrim2$(DLLSUF)
+	$(BRIM) -DONE_SOURCE=0 $(TOPSRC)/brim.c libbrim2$(DLLSUF) $(LIBS) -Wl,-rpath=. -o brim2$(EXESUF)
+	./brim2$(EXESUF) $(BRIMFLAGS) $(RUN_BRIM) -run $(TOPSRC)/examples/ex1.c
 ifeq (,$(filter Darwin WIN32,$(TARGETOS)))
 	@echo ------------ $@ with PIC ------------
-	$(CC) $(CFLAGS) -fPIC -DLIBTCC_AS_DLL -c $(TOPSRC)/libtcc.c
-	$(TCC) libtcc.o $(LIBS) -shared -o libtcc2$(DLLSUF)
-	$(TCC) -DONE_SOURCE=0 $(TOPSRC)/tcc.c libtcc2$(DLLSUF) $(LIBS) -Wl,-rpath=. -o tcc2$(EXESUF)
-	./tcc2$(EXESUF) $(TCCFLAGS) $(RUN_TCC) -run $(TOPSRC)/examples/ex1.c
+	$(CC) $(CFLAGS) -fPIC -DLIBBRIM_AS_DLL -c $(TOPSRC)/libbrim.c
+	$(BRIM) libbrim.o $(LIBS) -shared -o libbrim2$(DLLSUF)
+	$(BRIM) -DONE_SOURCE=0 $(TOPSRC)/brim.c libbrim2$(DLLSUF) $(LIBS) -Wl,-rpath=. -o brim2$(EXESUF)
+	./brim2$(EXESUF) $(BRIMFLAGS) $(RUN_BRIM) -run $(TOPSRC)/examples/ex1.c
 endif
-	@rm tcc2$(EXESUF) libtcc2$(DLLSUF)
+	@rm brim2$(EXESUF) libbrim2$(DLLSUF)
 
 memtest:
 	@echo ------------ $@ ------------
-	$(CC) $(CFLAGS) -DMEM_DEBUG=2 $(TOPSRC)/tcc.c $(LIBS) -o memtest-tcc$(EXESUF)
-	./memtest-tcc$(EXESUF) $(TCCFLAGS) $(TOPSRC)/tcc.c $(LIBS)
-	./memtest-tcc$(EXESUF) $(TCCFLAGS) -run $(TOPSRC)/tcc.c $(TCCFLAGS) -w $(TOPSRC)/tests/tcctest.c
+	$(CC) $(CFLAGS) -DMEM_DEBUG=2 $(TOPSRC)/brim.c $(LIBS) -o memtest-brim$(EXESUF)
+	./memtest-brim$(EXESUF) $(BRIMFLAGS) $(TOPSRC)/brim.c $(LIBS)
+	./memtest-brim$(EXESUF) $(BRIMFLAGS) -run $(TOPSRC)/brim.c $(BRIMFLAGS) -w $(TOPSRC)/tests/brimtest.c
 	@echo OK
 
 # memory and bound check auto test
@@ -188,14 +188,14 @@ BOUNDS_FAIL= 2 5 6 7 9 11 12 13 15 17 18
 btest: boundtest.c
 	@echo ------------ $@ ------------
 	@for i in $(BOUNDS_OK); do \
-	   if $(TCC) -b -run $< $$i >/dev/null 2>&1 ; then \
+	   if $(BRIM) -b -run $< $$i >/dev/null 2>&1 ; then \
 	       echo "Test $$i succeeded as expected" ; \
 	   else\
 	       echo "Failed positive test $$i" ; exit 1 ; \
 	   fi ;\
 	done ;\
 	for i in $(BOUNDS_FAIL); do \
-	   if $(TCC) -b -bt1 -run $< $$i >/dev/null 2>&1 ; then \
+	   if $(BRIM) -b -bt1 -run $< $$i >/dev/null 2>&1 ; then \
 	       echo "Failed negative test $$i" ; exit 1 ;\
 	   else\
 	       echo "Test $$i failed as expected" ; \
@@ -203,29 +203,29 @@ btest: boundtest.c
 	done ;\
 	echo Bound-Test OK
 
-tccb:
+brimb:
 	@echo ------------ $@ ------------
-	$(TCC) -b $(TOPSRC)/tcc.c $(TCCFLAGS) $(LIBS) -o tccb1.exe
-	mv tccb1.exe tccb2.exe
-	./tccb2.exe -b $(TOPSRC)/tcc.c $(TCCFLAGS) $(LIBS) -o tccb1.exe
-	cmp -s tccb1.exe tccb2.exe && echo "Exe Bound-Test OK"
+	$(BRIM) -b $(TOPSRC)/brim.c $(BRIMFLAGS) $(LIBS) -o brimb1.exe
+	mv brimb1.exe brimb2.exe
+	./brimb2.exe -b $(TOPSRC)/brim.c $(BRIMFLAGS) $(LIBS) -o brimb1.exe
+	cmp -s brimb1.exe brimb2.exe && echo "Exe Bound-Test OK"
 
 
 # speed test
 speedtest: ex2 ex3
 	@echo ------------ $@ ------------
 	time ./ex2 1238 2 3 4 10 13 4
-	time $(TCC) -run $(TOPSRC)/examples/ex2.c 1238 2 3 4 10 13 4
+	time $(BRIM) -run $(TOPSRC)/examples/ex2.c 1238 2 3 4 10 13 4
 	time ./ex3 35
-	time $(TCC) -run $(TOPSRC)/examples/ex3.c 35
+	time $(BRIM) -run $(TOPSRC)/examples/ex3.c 35
 
-weaktest: tcctest.c test.ref
+weaktest: brimtest.c test.ref
 	@echo ------------ $@ ------------
-	$(TCC) -c $< -o weaktest.tcc.o
+	$(BRIM) -c $< -o weaktest.brim.o
 	$(CC) -c $< -o weaktest.gcc.o $(CFLAGS) -w -O0 -std=gnu99 -fno-omit-frame-pointer
-	objdump -t weaktest.tcc.o | grep ' w ' | sed -e 's/.* \([a-zA-Z0-9_]*\)$$/\1/' | LC_ALL=C sort > weaktest.tcc.o.txt
+	objdump -t weaktest.brim.o | grep ' w ' | sed -e 's/.* \([a-zA-Z0-9_]*\)$$/\1/' | LC_ALL=C sort > weaktest.brim.o.txt
 	objdump -t weaktest.gcc.o | grep ' w ' | sed -e 's/.* \([a-zA-Z0-9_]*\)$$/\1/' | LC_ALL=C sort > weaktest.gcc.o.txt
-	diff weaktest.gcc.o.txt weaktest.tcc.o.txt && echo "Weak Auto Test OK"
+	diff weaktest.gcc.o.txt weaktest.brim.o.txt && echo "Weak Auto Test OK"
 
 ex%: $(TOPSRC)/examples/ex%.c
 	$(CC) -o $@ $< $(CFLAGS)
@@ -237,52 +237,52 @@ asmtest.ref: asmtest.S
 
 ifeq ($(ARCH),arm)
 asmtest asmtest2:
-	TCC="${TCC}" ./arm-asm-testsuite.sh
+	BRIM="${BRIM}" ./arm-asm-testsuite.sh
 else
 asmtest asmtest2: asmtest.ref
 	@echo ------------ $@ ------------
-	$(TCC) $(MAYBE_RUN_TCC) -c asmtest.S
+	$(BRIM) $(MAYBE_RUN_BRIM) -c asmtest.S
 	objdump -D asmtest.o > asmtest.out
 	@if diff -u --ignore-matching-lines="file format" asmtest.ref asmtest.out ; then echo "ASM Auto Test OK"; fi
 endif
 
-# test assembler with tcc compiled by itself
-asmtest2: MAYBE_RUN_TCC = $(RUN_TCC)
+# test assembler with brim compiled by itself
+asmtest2: MAYBE_RUN_BRIM = $(RUN_BRIM)
 
-# Check that code generated by libtcc is binary compatible with
+# Check that code generated by libbrim is binary compatible with
 # that generated by CC
 abitest-cc.exe: abitest.c
-	$(CC) -o $@ $^ $(CFLAGS) $(-LTCC) $(LIBS) -w
+	$(CC) -o $@ $^ $(CFLAGS) $(-LBRIM) $(LIBS) -w
 
-abitest-tcc.exe: abitest.c libtcc.c
-	$(TCC) -o $@ $^ $(LIBS)
+abitest-brim.exe: abitest.c libbrim.c
+	$(BRIM) -o $@ $^ $(LIBS)
 
 abitest-% : abitest-%.exe
 	@echo ------------ $@ ------------
-	./$< $(TCCFLAGS)
+	./$< $(BRIMFLAGS)
 
 abitest: abitest-cc
 ifneq (-$(CONFIG_arm_eabi)-$(CONFIG_arm_vfp)-,-yes--)
-abitest: abitest-tcc
+abitest: abitest-brim
 endif
 
 vla_test$(EXESUF): vla_test.c
-	$(TCC) -o $@ $^
+	$(BRIM) -o $@ $^
 
 vla_test-run: vla_test$(EXESUF)
 	@echo ------------ $@ ------------
 	./vla_test$(EXESUF)
 
-.PHONY: abitest vla_test tccb
+.PHONY: abitest vla_test brimb
 
 asm-c-connect$(EXESUF): asm-c-connect-1.c asm-c-connect-2.c
-	$(TCC) -o $@ $^
+	$(BRIM) -o $@ $^
 
 asm-c-connect-%.o: asm-c-connect-%.c
-	$(TCC) -c -o $@ $<
+	$(BRIM) -c -o $@ $<
 
 asm-c-connect-sep$(EXESUF): asm-c-connect-1.o asm-c-connect-2.o
-	$(TCC) -o $@ $^
+	$(BRIM) -o $@ $^
 
 asm-c-connect-test: asm-c-connect$(EXESUF) asm-c-connect-sep$(EXESUF)
 	@echo ------------ $@ ------------
@@ -291,7 +291,7 @@ asm-c-connect-test: asm-c-connect$(EXESUF) asm-c-connect-sep$(EXESUF)
 	@diff -u asm-c-connect.out1 asm-c-connect.out2 || (echo "error"; exit 1)
 
 # quick sanity check for cross-compilers
-cross-test : tcctest.c examples/ex3.c
+cross-test : brimtest.c examples/ex3.c
 	@echo ------------ $@ ------------
 	$(foreach T,$(CROSS-TGTS),$(call CROSS-COMPILE,$T))
 
@@ -320,14 +320,14 @@ CROSS-TGTS = \
 
 define CROSS-COMPILE
  @echo " . $(1)"
- $(TCC) $(DEF-$1) -DTCC_CROSS_TEST -run $(TOPSRC)/tcc.c \
-    -c $(if $(findstring c67,$1),$(filter %/ex3.c,$^),$<) -w $(TCCFLAGS)
+ $(BRIM) $(DEF-$1) -DBRIM_CROSS_TEST -run $(TOPSRC)/brim.c \
+    -c $(if $(findstring c67,$1),$(filter %/ex3.c,$^),$<) -w $(BRIMFLAGS)
 
 endef
 
 # targets for development
-%.bin: %.c tcc
-	$(TCC) -g -o $@ $<
+%.bin: %.c brim
+	$(BRIM) -g -o $@ $<
 	$(DISAS) $@
 
 instr: instr.o
@@ -336,16 +336,16 @@ instr: instr.o
 instr.o: instr.S
 	$(CC) -o $@ -c $< -O2 -Wall -g
 
-cache: tcc_g
-	cachegrind ./tcc_g -o /tmp/linpack -lm bench/linpack.c
-	vg_annotate tcc.c > /tmp/linpack.cache.log
+cache: brim_g
+	cachegrind ./brim_g -o /tmp/linpack -lm bench/linpack.c
+	vg_annotate brim.c > /tmp/linpack.cache.log
 
 # clean
 clean:
 	rm -f *~ *.o *.a *.bin *.i *.ref *.out *.out? *.out?b *.cc *.gcc
-	rm -f *-cc *-gcc *-tcc *.exe hello libtcc_test vla_test tcctest[1234]
+	rm -f *-cc *-gcc *-brim *.exe hello libbrim_test vla_test brimtest[1234]
 	rm -f asm-c-connect asm-c-connect-sep
-	rm -f ex? tcc_g weaktest.*.txt *.def *.pdb *.obj libtcc_test_mt
+	rm -f ex? brim_g weaktest.*.txt *.def *.pdb *.obj libbrim_test_mt
 	@$(MAKE) -C tests2 $@
 	@$(MAKE) -C pp $@
 

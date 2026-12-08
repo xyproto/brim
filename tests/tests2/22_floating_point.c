@@ -6,7 +6,7 @@ float fd;
 int
 test()
 {
-   // was an internal tcc compiler error with arm64 backend until 2019-11-08
+   // was an internal brim compiler error with arm64 backend until 2019-11-08
    if (fd < 5.5) {
      return 1;
    } else {
@@ -43,7 +43,7 @@ int main()
    printf("%g %g %g %g\n", 12.34 + 56.78, 12.34 - 56.78, 12.34 * 56.78, 12.34 / 56.78);
    printf("%Lf %Lf %Lf %Lf\n", 12.34l + 56.78l, 12.34l - 56.78l, 12.34l * 56.78l, 12.34l / 56.78l);
 #ifdef __i386__
-   // gcc/clang -m32 -mno-sse and tcc all fail for + and * but all have the same value
+   // gcc/clang -m32 -mno-sse and brim all fail for + and * but all have the same value
    printf("%f %f %f %f\n", 12.34f + 56.78f, f1 - f2, 12.34f * 56.78f, f1 / f2);
 #else
    printf("%f %f %f %f\n", f1 + f2, f1 - f2, f1 * f2, f1 / f2);

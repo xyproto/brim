@@ -1,4 +1,4 @@
-// for libtcc1, avoid including files that are not part of tcc
+// for libbrim1, avoid including files that are not part of brim
 // #include <stdint.h>
 #define uint8_t unsigned char
 #define uint16_t unsigned short
@@ -78,7 +78,7 @@ ATOMIC_GEN(uint64_t, 8)
 #ifdef __TINYC__
 #define ATOMIC(x)      __atomic_##x
 #else
-#define ATOMIC(x)      __tcc_atomic_##x
+#define ATOMIC(x)      __brim_atomic_##x
 #endif
 
 bool ATOMIC(is_lock_free) (unsigned long size, const volatile void *ptr)
@@ -100,5 +100,5 @@ bool ATOMIC(is_lock_free) (unsigned long size, const volatile void *ptr)
 }
 
 #ifndef __TINYC__
-bool __atomic_is_lock_free(unsigned long size, const volatile void *ptr) __attribute__((alias("__tcc_atomic_is_lock_free")));
+bool __atomic_is_lock_free(unsigned long size, const volatile void *ptr) __attribute__((alias("__brim_atomic_is_lock_free")));
 #endif

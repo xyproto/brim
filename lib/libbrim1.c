@@ -1,4 +1,4 @@
-/* TCC runtime library. 
+/* BRIM runtime library. 
    Parts of this code are (c) 2002 Fabrice Bellard 
 
    Copyright (C) 1987, 1988, 1992, 1994, 1995 Free Software Foundation, Inc.
@@ -109,7 +109,7 @@ union float_long {
 /* XXX: we don't support several builtin supports for now */
 #if defined __i386__
 
-/* XXX: use gcc/tcc intrinsic ? */
+/* XXX: use gcc/brim intrinsic ? */
 #define sub_ddmmss(sh, sl, ah, al, bh, bl) \
   __asm__ ("subl %5,%1\n\tsbbl %3,%0"					\
 	   : "=r" ((USItype) (sh)),					\
@@ -417,7 +417,7 @@ unsigned long long __umoddi3(unsigned long long u, unsigned long long v)
     return w;
 }
 
-/* XXX: fix tcc's code generator to do this instead */
+/* XXX: fix brim's code generator to do this instead */
 long long __ashrdi3(long long a, int b)
 {
 #ifdef __TINYC__
@@ -436,7 +436,7 @@ long long __ashrdi3(long long a, int b)
 #endif
 }
 
-/* XXX: fix tcc's code generator to do this instead */
+/* XXX: fix brim's code generator to do this instead */
 unsigned long long __lshrdi3(unsigned long long a, int b)
 {
 #ifdef __TINYC__
@@ -455,7 +455,7 @@ unsigned long long __lshrdi3(unsigned long long a, int b)
 #endif
 }
 
-/* XXX: fix tcc's code generator to do this instead */
+/* XXX: fix brim's code generator to do this instead */
 long long __ashldi3(long long a, int b)
 {
 #ifdef __TINYC__
@@ -476,7 +476,7 @@ long long __ashldi3(long long a, int b)
 
 #endif /* __i386__ */
 
-/* XXX: fix tcc's code generator to do this instead */
+/* XXX: fix brim's code generator to do this instead */
 float __floatundisf(unsigned long long a)
 {
     DWunion uu; 

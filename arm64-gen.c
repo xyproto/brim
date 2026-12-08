@@ -1,5 +1,5 @@
 /*
- *  A64 code generator for TCC
+ *  A64 code generator for BRIM
  *
  *  Copyright (c) 2014-2015 Edmund Grimley Evans
  *
@@ -38,23 +38,23 @@
 
 #define MAX_ALIGN 16
 
-#if !defined(TCC_TARGET_MACHO) && !defined(TCC_TARGET_PE)
+#if !defined(BRIM_TARGET_MACHO) && !defined(BRIM_TARGET_PE)
 #define CHAR_IS_UNSIGNED
 #endif
 
 /* define if return values need to be extended explicitely
-   at caller side (for interfacing with non-TCC compilers) */
+   at caller side (for interfacing with non-BRIM compilers) */
 #define PROMOTE_RET
 /******************************************************/
 #else /* ! TARGET_DEFS_ONLY */
 /******************************************************/
 #define USING_GLOBALS
-#include "tcc.h"
+#include "brim.h"
 #include <assert.h>
 
 ST_DATA const char * const target_machine_defs =
     "__aarch64__\0"
-#if defined(TCC_TARGET_MACHO)
+#if defined(BRIM_TARGET_MACHO)
     "__arm64__\0"
 #endif
     "__AARCH64EL__\0"
@@ -91,7 +91,7 @@ ST_DATA const int reg_classes[NB_REGS] = {
   RC_FLOAT | RC_F(7)
 };
 
-#if defined(CONFIG_TCC_BCHECK)
+#if defined(CONFIG_BRIM_BCHECK)
 static addr_t func_bound_offset;
 static unsigned long func_bound_ind;
 ST_DATA int func_bound_add_epilog;
@@ -249,7 +249,7 @@ ST_FUNC void gsym_addr(int t_, int a_)
         unsigned char *ptr = cur_text_section->data + t;
         uint32_t next = read32le(ptr);
         if (a - t + 0x8000000 >= 0x10000000)
-            tcc_error("branch out of range");
+            brim_error("branch out of range");
         write32le(ptr, (a - t == 4 ? ARM64_NOP :
                         ARM64_B | ((a - t) >> 2 & 0x3ffffff)));
         t = next;
@@ -260,7 +260,7 @@ static int arm64_type_size(int t)
 {
     /*
      * case values are in increasing order (from 1 to 11).
-     * which 'may' help compiler optimizers. See tcc.h
+     * which 'may' help compiler optimizers. See brim.h
      */
     switch (t & VT_BTYPE) {
     case VT_BYTE: return 0;
@@ -296,7 +296,7 @@ static void arm64_spoff(int reg, uint64_t off)
 
 static uint64_t arm64_check_offset(int sz_, uint64_t off)
 {
-#ifndef TCC_TARGET_PE
+#ifndef BRIM_TARGET_PE
     uint32_t sz = sz_;
     uint64_t scaled_mask = 0xffful << sz;
     if (!(off & ~scaled_mask) || (off < 256 || -off <= 256))
@@ -471,7 +471,7 @@ static void arm64_reloca(Sym *sym, int reloc_type, uint64_t addend)
 static void arm64_sym(int r, Sym *sym, addr_t addend)
 {
     if (sym->type.t & VT_TLS) {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         Sym *s2 = external_global_sym(TOK___tls_index, &int_type);
         int r2 = get_reg(RC_R(16));
         arm64_sym(30, s2, 0);
@@ -486,7 +486,7 @@ static void arm64_sym(int r, Sym *sym, addr_t addend)
         o(ARM64_ADD_IMM | ARM64_SF(1) | ARM64_SH(1) | ARM64_RN(r) | ARM64_RD(r)); /* add xr, xr, #0, lsl #12 */
         arm64_reloca(sym, R_AARCH64_TLSLE_ADD_TPREL_LO12, addend);
         o(ARM64_ADD_IMM | ARM64_SF(1) | ARM64_RN(r) | ARM64_RD(r)); /* add xr, xr, #0 */
-#ifndef TCC_TARGET_PE /* no elf-style GOT on Windows */
+#ifndef BRIM_TARGET_PE /* no elf-style GOT on Windows */
     } else if (!(sym->type.t & VT_STATIC)) {
         arm64_reloca(sym, R_AARCH64_ADR_GOT_PAGE, 0);
         o(ARM64_ADRP | r); /* adrp xr, #sym */
@@ -678,14 +678,14 @@ static void arm64_gen_bl_or_b(int b)
 	o(b ? ARM64_B : ARM64_BL); // b/bl .
     }
     else {
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         vtop->r &= ~VT_MUSTBOUND;
 #endif
         o((b ? ARM64_BR : ARM64_BLR) | intr(gv(RC_R30)) << 5); // br/blr
     }
 }
 
-#if defined CONFIG_TCC_BCHECK || defined TCC_TARGET_PE
+#if defined CONFIG_BRIM_BCHECK || defined BRIM_TARGET_PE
 static void gen_static_call(int v)
 {
     Sym *sym = external_helper_sym(v);
@@ -694,7 +694,7 @@ static void gen_static_call(int v)
 }
 #endif
 
-#if defined(CONFIG_TCC_BCHECK)
+#if defined(CONFIG_BRIM_BCHECK)
 static void gen_bounds_prolog(void)
 {
     /* leave some room for bound checking code */
@@ -826,13 +826,13 @@ static unsigned long arm64_pcs_aux(int variadic, int n, CType **type, unsigned l
         else
             size = type_size(type[i], &align);
 
-#if defined(TCC_TARGET_MACHO)
+#if defined(BRIM_TARGET_MACHO)
         if (variadic && i == variadic) {
             nx = 8;
             nv = 8;
 	}
 
-#elif defined(TCC_TARGET_PE)
+#elif defined(BRIM_TARGET_PE)
         if (variadic && i >= variadic) {
             hfa = 0;
             if (is_float(bt))
@@ -996,7 +996,7 @@ static void arm64_sub_sp(uint64_t diff)
 {
     if (!diff)
         return;
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (diff >= 4096) {
         arm64_movimm(15, diff >> 4);
         gen_static_call(TOK___chkstk);
@@ -1036,8 +1036,8 @@ ST_FUNC void gfunc_call(int nb_args)
 
     save_regs(nb_args + 1);
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gbound_args(nb_args);
 #endif
 
@@ -1045,16 +1045,16 @@ ST_FUNC void gfunc_call(int nb_args)
     if ((return_type->t & VT_BTYPE) == VT_STRUCT)
         --nb_args;
 
-    t = tcc_malloc((nb_args + 1) * sizeof(*t));
-    a = tcc_malloc((nb_args + 1) * sizeof(*a));
-    a1 = tcc_malloc((nb_args + 1) * sizeof(*a1));
+    t = brim_malloc((nb_args + 1) * sizeof(*t));
+    a = brim_malloc((nb_args + 1) * sizeof(*a));
+    a1 = brim_malloc((nb_args + 1) * sizeof(*a1));
 
     t[0] = return_type;
     for (i = 0; i < nb_args; i++)
         t[nb_args - i] = &vtop[-i].type;
 
     stack = arm64_pcs(
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         old_style ? /* all args like varargs in K&R style */ -1 :
 #endif
         var_nb_arg, nb_args + 1, t, a);
@@ -1073,7 +1073,7 @@ ST_FUNC void gfunc_call(int nb_args)
     stack = (stack + 15) >> 4 << 4;
 
     if (stack >= 0x1000000) // 16Mb
-        tcc_error("stack size too big %lu", stack);
+        brim_error("stack size too big %lu", stack);
     arm64_sub_sp(stack);
 
     // First pass: set all values on stack
@@ -1210,9 +1210,9 @@ ST_FUNC void gfunc_call(int nb_args)
         }
     }
 
-    tcc_free(a1);
-    tcc_free(a);
-    tcc_free(t);
+    brim_free(a1);
+    brim_free(a);
+    brim_free(t);
 }
 
 static unsigned long arm64_func_va_list_stack;
@@ -1223,7 +1223,7 @@ static int arm64_func_sub_sp_offset;
 static unsigned arm64_func_start_offset;
 #define ARM64_FUNC_STACK_SETUP_SLOTS 6
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 static unsigned long arm64_pe_param_off(unsigned long a)
 {
     return a < 16 ? 160 + a / 2 * 8 :
@@ -1251,28 +1251,28 @@ ST_FUNC void gfunc_prolog(Sym *func_sym)
     for (sym = func_type->ref; sym; sym = sym->next)
         ++n;
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     n += variadic;
 #endif
 
-    t = tcc_malloc(n * sizeof(*t));
-    a = tcc_malloc(n * sizeof(*a));
+    t = brim_malloc(n * sizeof(*t));
+    a = brim_malloc(n * sizeof(*a));
     for (sym = func_type->ref; sym; sym = sym->next)
         t[i++] = &sym->type;
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (variadic)
         t[i] = &int_type;
 #endif
 
     arm64_func_va_list_stack = arm64_pcs(var_nb_arg, n, t, a);
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (variadic)
         arm64_func_va_list_stack = arm64_pe_param_off(a[n - 1]);
 #endif
 
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
     if (variadic) {
         use_x8 = 1;
         last_int = 4;
@@ -1346,16 +1346,16 @@ ST_FUNC void gfunc_prolog(Sym *func_sym)
         }
     }
 
-    tcc_free(a);
-    tcc_free(t);
+    brim_free(a);
+    brim_free(t);
 
     arm64_func_sub_sp_offset = ind;
     /* In gfunc_epilog these will be replaced with stack setup code. */
     for (i = 0; i < ARM64_FUNC_STACK_SETUP_SLOTS; ++i)
         o(ARM64_NOP); // nop
     loc = 0;
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_prolog();
 #endif
 }
@@ -1366,7 +1366,7 @@ ST_FUNC void gen_va_start(void)
     --vtop; // we don't need the "arg"
     r = intr(gv_addr(RC_INT));
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (arm64_func_va_list_stack) {
         arm64_movimm(30, arm64_func_va_list_stack);
         o(0x8b1e03be); // add x30,x29,x30
@@ -1383,7 +1383,7 @@ ST_FUNC void gen_va_start(void)
         o(0x910383be); // add x30,x29,#224
     o(0xf900001e | r << 5); // str x30,[x(r)]
 
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
     if (arm64_func_va_list_gr_offs) {
         if (arm64_func_va_list_stack)
             o(0x910383be); // add x30,x29,#224
@@ -1411,7 +1411,7 @@ ST_FUNC void gen_va_arg(CType *t)
     int align, size = type_size(t, &align);
     uint32_t r0, r1;
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     int indirect = 0, slot = (size + 7) & -8;
 
     if (size > 16)
@@ -1454,7 +1454,7 @@ ST_FUNC void gen_va_arg(CType *t)
     if (!hfa) {
         uint32_t n = size > 16 ? 8 : (size + 7) & -8;
 
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
         o(0xb940181e | r0 << 5); // ldr w30,[x(r0),#24] // __gr_offs
         if (align == 16) {
             assert(0); // this path untested but needed for __uint128_t
@@ -1473,7 +1473,7 @@ ST_FUNC void gen_va_arg(CType *t)
         o(0x9100001e | r1 << 5 | n << 10); // add x30,x(r1),#(n)
         o(0xf900001e | r0 << 5); // str x30,[x(r0)] // __stack
 
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
         o(ARM64_B | 4); // b .+16
         o(0xb9001800 | r1 | r0 << 5); // str w(r1),[x(r0),#24] // __gr_offs
         o(0xf9400400 | r1 | r0 << 5); // ldr x(r1),[x(r0),#8] // __gr_top
@@ -1485,7 +1485,7 @@ ST_FUNC void gen_va_arg(CType *t)
     }
     else {
         uint32_t ssz = (size + 7) & -(uint32_t)8;
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
         uint32_t rsz = hfa << 4;
         uint32_t b1, b2;
         o(0xb9401c1e | r0 << 5); // ldr w30,[x(r0),#28] // __vr_offs
@@ -1499,7 +1499,7 @@ ST_FUNC void gen_va_arg(CType *t)
         }
         o(0x9100001e | r1 << 5 | ssz << 10); // add x30,x(r1),#(ssz)
         o(0xf900001e | r0 << 5); // str x30,[x(r0)] // __stack
-#if !defined(TCC_TARGET_MACHO)
+#if !defined(BRIM_TARGET_MACHO)
         b2 = ind; o(ARM64_B); // b lab2
         // lab1:
         write32le(cur_text_section->data + b1, 0x5400000d | (ind - b1) << 3);
@@ -1583,8 +1583,8 @@ ST_FUNC void gfunc_return(CType *func_type)
 
 ST_FUNC void gfunc_epilog(void)
 {
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_epilog();
 #endif
 
@@ -1605,7 +1605,7 @@ ST_FUNC void gfunc_epilog(void)
 
     o(0xd65f03c0); // ret
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     pe_add_unwind_data(arm64_func_start_offset, ind, -loc);
 #endif
 }
@@ -1613,7 +1613,7 @@ ST_FUNC void gfunc_epilog(void)
 ST_FUNC void gen_fill_nops(int bytes)
 {
     if ((bytes & 3))
-      tcc_error("alignment of code section not multiple of 4");
+      brim_error("alignment of code section not multiple of 4");
     while (bytes > 0) {
 	o(ARM64_NOP); // nop
 	bytes -= 4;
@@ -1784,7 +1784,7 @@ static int arm64_gen_opic(int op, uint32_t l, int rev, uint64_t val,
         if (rev)
             return 0;
         if (!val) {
-            // tcc_warning("shift count >= width of type");
+            // brim_warning("shift count >= width of type");
             o(0x2a0003e0 | l << 31 | a << 16);
             return 1;
         }
@@ -2254,13 +2254,13 @@ ST_FUNC void gen_vla_sp_restore(int addr) {
 
 ST_FUNC void gen_vla_alloc(CType *type, int align) {
     uint32_t r;
-#if defined(CONFIG_TCC_BCHECK)
-    if (tcc_state->do_bounds_check)
+#if defined(CONFIG_BRIM_BCHECK)
+    if (brim_state->do_bounds_check)
         vpushv(vtop);
 #endif
     r = intr(gv(RC_INT));
-#if defined(CONFIG_TCC_BCHECK)
-    if (tcc_state->do_bounds_check)
+#if defined(CONFIG_BRIM_BCHECK)
+    if (brim_state->do_bounds_check)
         o(0x91004000 | r | r << 5); // add x(r),x(r),#15+1
     else
 #endif
@@ -2268,8 +2268,8 @@ ST_FUNC void gen_vla_alloc(CType *type, int align) {
     o(0x927cec00 | r | r << 5); // bic x(r),x(r),#15
     o(0xcb2063ff | r << 16); // sub sp,sp,x(r)
     vpop();
-#if defined(CONFIG_TCC_BCHECK)
-    if (tcc_state->do_bounds_check) {
+#if defined(CONFIG_BRIM_BCHECK)
+    if (brim_state->do_bounds_check) {
         vpushi(0);
         vtop->r = TREG_R(0);
         o(0x910003e0 | vtop->r); // mov r0,sp

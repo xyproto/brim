@@ -1,5 +1,5 @@
 /*
- *  ELF file handling for TCC
+ *  ELF file handling for BRIM
  *
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -18,7 +18,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-#include "tcc.h"
+#include "brim.h"
 
 /* Define this to get some debug output during relocation processing.  */
 #undef DEBUG_RELOC
@@ -47,7 +47,7 @@ struct sym_version {
 /* section is dynsymtab_section */
 #define SHF_DYNSYM 0x40000000
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 #define shf_RELRO SHF_ALLOC
 static const char rdata[] = ".rdata";
 #else
@@ -57,9 +57,9 @@ static const char rdata[] = ".data.ro";
 
 /* ------------------------------------------------------------------------- */
 
-ST_FUNC void tccelf_new(TCCState *s)
+ST_FUNC void brimelf_new(BRIMState *s)
 {
-    TCCState *s1 = s;
+    BRIMState *s1 = s;
 
     /* no section zero */
     dynarray_add(&s->sections, &s->nb_sections, NULL);
@@ -86,16 +86,16 @@ ST_FUNC void tccelf_new(TCCState *s)
 
     if (s->do_debug) {
         /* add debug sections */
-        tcc_debug_new(s);
+        brim_debug_new(s);
     }
 
-#if TCC_EH_FRAME
-    if (s->output_format != TCC_OUTPUT_FORMAT_ELF)
+#if BRIM_EH_FRAME
+    if (s->output_format != BRIM_OUTPUT_FORMAT_ELF)
         s->unwind_tables = 0;
-    tcc_eh_frame_start(s);
+    brim_eh_frame_start(s);
 #endif
 
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
     if (s->do_bounds_check) {
         /* if bound checking, then add corresponding sections */
         /* (make ro after relocation done with GNU_RELRO) */
@@ -104,25 +104,25 @@ ST_FUNC void tccelf_new(TCCState *s)
     }
 #endif
 
-#ifdef TCC_TARGET_PE
-    /* to make sure that -ltcc1 -Wl,-e,_start will grab the startup code
-       from libtcc1.a (unless _start defined) */
+#ifdef BRIM_TARGET_PE
+    /* to make sure that -lbrim1 -Wl,-e,_start will grab the startup code
+       from libbrim1.a (unless _start defined) */
     if (s->elf_entryname)
         set_global_sym(s, s->elf_entryname, NULL, 0); /* SHN_UNDEF */
 #endif
 
 #ifndef ELF_OBJ_ONLY
-    if (NULL == s->elfint && s1->output_type != TCC_OUTPUT_OBJ) {
-        const char *p = CONFIG_TCC_ELFINTERP;
-#if defined TCC_TARGET_ARM && defined CONFIG_TCC_ELFINTERP_ARMHF
+    if (NULL == s->elfint && s1->output_type != BRIM_OUTPUT_OBJ) {
+        const char *p = CONFIG_BRIM_ELFINTERP;
+#if defined BRIM_TARGET_ARM && defined CONFIG_BRIM_ELFINTERP_ARMHF
         if (s->float_abi == ARM_HARD_FLOAT)
-            p = CONFIG_TCC_ELFINTERP_ARMHF;
+            p = CONFIG_BRIM_ELFINTERP_ARMHF;
 #endif
-#if defined TCC_IS_NATIVE && defined TARGETOS_BSD
+#if defined BRIM_IS_NATIVE && defined TARGETOS_BSD
         /* see commit 55cb2170cd5ce77a7d76dcaf462fad2707281605 */
         { const char *e = getenv("LD_SO"); if (e) p = e; }
 #endif
-        s->elfint = tcc_strdup(p);
+        s->elfint = brim_strdup(p);
     }
 #endif /* ndef ELF_OBJ_ONLY */
 }
@@ -131,23 +131,23 @@ ST_FUNC void free_section(Section *s)
 {
     if (!s)
         return;
-    tcc_free(s->data);
+    brim_free(s->data);
     s->data = NULL;
     s->data_allocated = s->data_offset = 0;
 }
 
-ST_FUNC void tccelf_delete(TCCState *s1)
+ST_FUNC void brimelf_delete(BRIMState *s1)
 {
     int i;
 
 #ifndef ELF_OBJ_ONLY
     /* free symbol versions */
     for (i = 0; i < nb_sym_versions; i++) {
-        tcc_free(sym_versions[i].version);
-        tcc_free(sym_versions[i].lib);
+        brim_free(sym_versions[i].version);
+        brim_free(sym_versions[i].lib);
     }
-    tcc_free(sym_versions);
-    tcc_free(sym_to_version);
+    brim_free(sym_versions);
+    brim_free(sym_to_version);
 #endif
 
     /* free all sections */
@@ -159,12 +159,12 @@ ST_FUNC void tccelf_delete(TCCState *s1)
         free_section(s1->priv_sections[i]);
     dynarray_reset(&s1->priv_sections, &s1->nb_priv_sections);
 
-    tcc_free(s1->sym_attrs);
-    symtab_section = NULL; /* for tccrun.c:rt_printline() */
+    brim_free(s1->sym_attrs);
+    symtab_section = NULL; /* for brimrun.c:rt_printline() */
 }
 
 /* save section data state */
-ST_FUNC void tccelf_begin_file(TCCState *s1)
+ST_FUNC void brimelf_begin_file(BRIMState *s1)
 {
     Section *s; int i;
     for (i = 1; i < s1->nb_sections; i++) {
@@ -173,17 +173,17 @@ ST_FUNC void tccelf_begin_file(TCCState *s1)
     }
     /* disable symbol hashing during compilation */
     s = s1->symtab, s->reloc = s->hash, s->hash = NULL;
-#if defined TCC_TARGET_X86_64 && defined TCC_TARGET_PE
+#if defined BRIM_TARGET_X86_64 && defined BRIM_TARGET_PE
     s1->uw_sym = 0;
     s1->uw_offs = 0;
 #endif
 }
 
-static void update_relocs(TCCState *s1, Section *s, int *old_to_new_syms, int first_sym);
+static void update_relocs(BRIMState *s1, Section *s, int *old_to_new_syms, int first_sym);
 
 /* At the end of compilation, convert any UNDEF syms to global, and merge
    with previously existing symbols */
-ST_FUNC void tccelf_end_file(TCCState *s1)
+ST_FUNC void brimelf_end_file(BRIMState *s1)
 {
     Section *s = s1->symtab;
     int first_sym, nb_syms, *tr, i;
@@ -193,7 +193,7 @@ ST_FUNC void tccelf_end_file(TCCState *s1)
     s->data_offset = s->sh_offset;
     s->link->data_offset = s->link->sh_offset;
     s->hash = s->reloc, s->reloc = NULL;
-    tr = tcc_mallocz(nb_syms * sizeof *tr);
+    tr = brim_mallocz(nb_syms * sizeof *tr);
 
     for (i = 0; i < nb_syms; ++i) {
         ElfSym *sym = (ElfSym*)s->data + first_sym + i;
@@ -202,8 +202,8 @@ ST_FUNC void tccelf_end_file(TCCState *s1)
             int sym_type = ELFW(ST_TYPE)(sym->st_info);
             if (sym_bind == STB_LOCAL)
                 sym_bind = STB_GLOBAL;
-#ifndef TCC_TARGET_PE
-            if (sym_bind == STB_GLOBAL && s1->output_type == TCC_OUTPUT_OBJ) {
+#ifndef BRIM_TARGET_PE
+            if (sym_bind == STB_GLOBAL && s1->output_type == BRIM_OUTPUT_OBJ) {
                 /* undefined symbols with STT_FUNC are confusing gnu ld when
                    linking statically to STT_GNU_IFUNC.  Keep TLS typed,
                    otherwise gnu ld rejects non-TLS refs to TLS definitions. */
@@ -218,7 +218,7 @@ ST_FUNC void tccelf_end_file(TCCState *s1)
     }
     /* now update relocations */
     update_relocs(s1, s, tr, first_sym);
-    tcc_free(tr);
+    brim_free(tr);
     /* record text/data/bss output for -bench info */
     for (i = 0; i < 4; ++i) {
         s = s1->sections[i + 1];
@@ -226,11 +226,11 @@ ST_FUNC void tccelf_end_file(TCCState *s1)
     }
 }
 
-ST_FUNC Section *new_section(TCCState *s1, const char *name, int sh_type, int sh_flags)
+ST_FUNC Section *new_section(BRIMState *s1, const char *name, int sh_type, int sh_flags)
 {
     Section *sec;
 
-    sec = tcc_mallocz(sizeof(Section) + strlen(name));
+    sec = brim_mallocz(sizeof(Section) + strlen(name));
     sec->s1 = s1;
     strcpy(sec->name, name);
     sec->sh_type = sh_type;
@@ -279,7 +279,7 @@ ST_FUNC void init_symtab(Section *s)
     memset(ptr + 2, 0, (nb_buckets + 1) * sizeof(int));
 }
 
-ST_FUNC Section *new_symtab(TCCState *s1,
+ST_FUNC Section *new_symtab(BRIMState *s1,
                            const char *symtab_name, int sh_type, int sh_flags,
                            const char *strtab_name,
                            const char *hash_name, int hash_sh_flags)
@@ -308,7 +308,7 @@ ST_FUNC void section_realloc(Section *sec, unsigned long new_size)
         size = 1;
     while (size < new_size)
         size = size * 2;
-    data = tcc_realloc(sec->data, size);
+    data = brim_realloc(sec->data, size);
     memset(data + sec->data_allocated, 0, size - sec->data_allocated);
     sec->data = data;
     sec->data_allocated = size;
@@ -349,7 +349,7 @@ static void section_reserve(Section *sec, unsigned long size)
 }
 #endif
 
-static Section *have_section(TCCState *s1, const char *name)
+static Section *have_section(BRIMState *s1, const char *name)
 {
     Section *sec;
     int i;
@@ -363,7 +363,7 @@ static Section *have_section(TCCState *s1, const char *name)
 
 /* return a reference to a section, and create it if it does not
    exists */
-ST_FUNC Section *find_section(TCCState *s1, const char *name)
+ST_FUNC Section *find_section(BRIMState *s1, const char *name)
 {
     Section *sec = have_section(s1, name);
     if (sec)
@@ -511,13 +511,13 @@ ST_FUNC int find_elf_sym(Section *s, const char *name)
 
 /* return elf symbol value, signal error if 'err' is nonzero, decorate
    name if FORC */
-ST_FUNC addr_t get_sym_addr(TCCState *s1, const char *name, int err, int forc)
+ST_FUNC addr_t get_sym_addr(BRIMState *s1, const char *name, int err, int forc)
 {
     int sym_index;
     ElfW(Sym) *sym;
     char buf[256];
     if (forc && s1->leading_underscore
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         /* win32-32bit stdcall symbols always have _ already */
         && !strchr(name, '@')
 #endif
@@ -530,22 +530,22 @@ ST_FUNC addr_t get_sym_addr(TCCState *s1, const char *name, int err, int forc)
     sym = &((ElfW(Sym) *)s1->symtab->data)[sym_index];
     if (!sym_index || sym->st_shndx == SHN_UNDEF) {
         if (err)
-            tcc_error_noabort("%s not defined", name);
+            brim_error_noabort("%s not defined", name);
         return (addr_t)-1;
     }
     return sym->st_value;
 }
 
 /* return elf symbol value */
-LIBTCCAPI void *tcc_get_symbol(TCCState *s, const char *name)
+LIBBRIMAPI void *brim_get_symbol(BRIMState *s, const char *name)
 {
     addr_t addr = get_sym_addr(s, name, 0, 1);
     return addr == -1 ? NULL : (void*)(uintptr_t)addr;
 }
 
-LIBTCCAPI int tcc_add_symbol(TCCState *s1, const char *name, const void *val)
+LIBBRIMAPI int brim_add_symbol(BRIMState *s1, const char *name, const void *val)
 {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     /* On x86_64 'val' might not be reachable with a 32bit offset.
        So it is handled here as if it were in a DLL. */
     pe_putimport(s1, 0, name, (uintptr_t)val);
@@ -562,7 +562,7 @@ LIBTCCAPI int tcc_add_symbol(TCCState *s1, const char *name, const void *val)
 }
 
 /* list elf symbol names and values */
-ST_FUNC void list_elf_symbols(TCCState *s, void *ctx,
+ST_FUNC void list_elf_symbols(BRIMState *s, void *ctx,
     void (*symbol_cb)(void *ctx, const char *name, const void *val))
 {
     ElfW(Sym) *sym;
@@ -586,7 +586,7 @@ ST_FUNC void list_elf_symbols(TCCState *s, void *ctx,
 }
 
 /* list elf symbol names and values */
-LIBTCCAPI void tcc_list_symbols(TCCState *s, void *ctx,
+LIBBRIMAPI void brim_list_symbols(BRIMState *s, void *ctx,
     void (*symbol_cb)(void *ctx, const char *name, const void *val))
 {
     list_elf_symbols(s, ctx, symbol_cb);
@@ -594,7 +594,7 @@ LIBTCCAPI void tcc_list_symbols(TCCState *s, void *ctx,
 
 #ifndef ELF_OBJ_ONLY
 static void
-version_add (TCCState *s1)
+version_add (BRIMState *s1)
 {
     int i;
     ElfW(Sym) *sym;
@@ -622,11 +622,11 @@ version_add (TCCState *s1)
         verndx = (dllindex && dllindex < nb_sym_to_version)
                  ? sym_to_version[dllindex] : -1;
         if (verndx >= 0
-            /* XXX: on android, clang refuses to link with a libtcc.so made by tcc
+            /* XXX: on android, clang refuses to link with a libbrim.so made by brim
                when defined symbols have a version > 1 or when the version is '0'.
                Whereas version '1' for example for 'signal' in an exe defeats
                bcheck's signal_redir. */
-            && (sym->st_shndx == SHN_UNDEF || (s1->output_type & TCC_OUTPUT_EXE))
+            && (sym->st_shndx == SHN_UNDEF || (s1->output_type & BRIM_OUTPUT_EXE))
             ) {
             if (!sym_versions[verndx].out_index)
               sym_versions[verndx].out_index = nb_versions++;
@@ -652,11 +652,11 @@ version_add (TCCState *s1)
               continue;
 
             /* make sure that a DT_NEEDED tag is put */
-            /* abitest-tcc fails on older i386-linux with "ld-linux.so.2" DT_NEEDED
+            /* abitest-brim fails on older i386-linux with "ld-linux.so.2" DT_NEEDED
                ret_int_test... Inconsistency detected by ld.so: dl-minimal.c: 148:
                realloc: Assertion `ptr == alloc_last_block' failed! */
             if (strcmp(sv->lib, "ld-linux.so.2"))
-                tcc_add_dllref(s1, sv->lib, 0);
+                brim_add_dllref(s1, sv->lib, 0);
 
             vnofs = section_add(verneed_section, sizeof(*vn), 1);
             vn = (ElfW(Verneed)*)(verneed_section->data + vnofs);
@@ -694,7 +694,7 @@ version_add (TCCState *s1)
 #endif /* ndef ELF_OBJ_ONLY */
 
 /* catch .tbss also */
-static int IS_BSS(TCCState *s1, int ndx)
+static int IS_BSS(BRIMState *s1, int ndx)
 {
     return ndx == SHN_COMMON
      || (ndx < s1->nb_sections
@@ -706,7 +706,7 @@ static int IS_BSS(TCCState *s1, int ndx)
 ST_FUNC int set_elf_sym(Section *s, addr_t value, unsigned long size,
                        int info, int other, int shndx, const char *name)
 {
-    TCCState *s1 = s->s1;
+    BRIMState *s1 = s->s1;
     ElfW(Sym) *esym;
     int sym_bind, sym_index, sym_type, esym_bind;
     unsigned char sym_vis, esym_vis, new_vis;
@@ -766,7 +766,7 @@ ST_FUNC int set_elf_sym(Section *s, addr_t value, unsigned long size,
                 printf("new_bind=%x new_shndx=%x new_vis=%x old_bind=%x old_shndx=%x old_vis=%x\n",
                        sym_bind, shndx, new_vis, esym_bind, esym->st_shndx, esym_vis);
 #endif
-                tcc_error_noabort("link symbol '%s' defined twice", name);
+                brim_error_noabort("link symbol '%s' defined twice", name);
             }
         } else {
             esym->st_other = other;
@@ -789,7 +789,7 @@ ST_FUNC int set_elf_sym(Section *s, addr_t value, unsigned long size,
 ST_FUNC void put_elf_reloca(Section *symtab, Section *s, unsigned long offset,
                             int type, int symbol, addr_t addend)
 {
-    TCCState *s1 = s->s1;
+    BRIMState *s1 = s->s1;
     char buf[256];
     Section *sr;
     ElfW_Rel *rel;
@@ -813,7 +813,7 @@ ST_FUNC void put_elf_reloca(Section *symtab, Section *s, unsigned long offset,
     rel->r_addend = addend;
 #endif
     if (SHT_RELX != SHT_RELA && addend)
-        tcc_error_noabort("non-zero addend on REL architecture");
+        brim_error_noabort("non-zero addend on REL architecture");
 }
 
 ST_FUNC void put_elf_reloc(Section *symtab, Section *s, unsigned long offset,
@@ -822,7 +822,7 @@ ST_FUNC void put_elf_reloc(Section *symtab, Section *s, unsigned long offset,
     put_elf_reloca(symtab, s, offset, type, symbol, 0);
 }
 
-ST_FUNC struct sym_attr *get_sym_attr(TCCState *s1, int index, int alloc)
+ST_FUNC struct sym_attr *get_sym_attr(BRIMState *s1, int index, int alloc)
 {
     int n;
     struct sym_attr *tab;
@@ -834,7 +834,7 @@ ST_FUNC struct sym_attr *get_sym_attr(TCCState *s1, int index, int alloc)
         n = 1;
         while (index >= n)
             n *= 2;
-        tab = tcc_realloc(s1->sym_attrs, n * sizeof(*s1->sym_attrs));
+        tab = brim_realloc(s1->sym_attrs, n * sizeof(*s1->sym_attrs));
         s1->sym_attrs = tab;
         memset(s1->sym_attrs + s1->nb_sym_attrs, 0,
                (n - s1->nb_sym_attrs) * sizeof(*s1->sym_attrs));
@@ -843,7 +843,7 @@ ST_FUNC struct sym_attr *get_sym_attr(TCCState *s1, int index, int alloc)
     return &s1->sym_attrs[index];
 }
 
-static void update_relocs(TCCState *s1, Section *s, int *old_to_new_syms, int first_sym)
+static void update_relocs(BRIMState *s1, Section *s, int *old_to_new_syms, int first_sym)
 {
     int i, type, sym_index;
     Section *sr;
@@ -865,10 +865,10 @@ static void update_relocs(TCCState *s1, Section *s, int *old_to_new_syms, int fi
 }
 
 /* In an ELF file symbol table, the local symbols must appear below
-   the global and weak ones. Since TCC cannot sort it while generating
+   the global and weak ones. Since BRIM cannot sort it while generating
    the code, we must do it after. All the relocation tables are also
    modified to take into account the symbol table sorting */
-static void sort_syms(TCCState *s1, Section *s)
+static void sort_syms(BRIMState *s1, Section *s)
 {
     int *old_to_new_syms;
     ElfW(Sym) *new_syms;
@@ -876,8 +876,8 @@ static void sort_syms(TCCState *s1, Section *s)
     ElfW(Sym) *p, *q;
 
     nb_syms = s->data_offset / sizeof(ElfW(Sym));
-    new_syms = tcc_malloc(nb_syms * sizeof(ElfW(Sym)));
-    old_to_new_syms = tcc_malloc(nb_syms * sizeof(int));
+    new_syms = brim_malloc(nb_syms * sizeof(ElfW(Sym)));
+    old_to_new_syms = brim_malloc(nb_syms * sizeof(int));
 
     /* first pass for local symbols */
     p = (ElfW(Sym) *)s->data;
@@ -905,17 +905,17 @@ static void sort_syms(TCCState *s1, Section *s)
 
     /* we copy the new symbols to the old */
     memcpy(s->data, new_syms, nb_syms * sizeof(ElfW(Sym)));
-    tcc_free(new_syms);
+    brim_free(new_syms);
 
     update_relocs(s1, s, old_to_new_syms, 0);
-    tcc_free(old_to_new_syms);
+    brim_free(old_to_new_syms);
 }
 
 #ifndef ELF_OBJ_ONLY
 /* See: https://flapenguin.me/elf-dt-gnu-hash */
 #define	ELFCLASS_BITS (PTR_SIZE * 8)
 
-static Section *create_gnu_hash(TCCState *s1)
+static Section *create_gnu_hash(BRIMState *s1)
 {
     int nb_syms, i, ndef, nbuckets, symoffset, bloom_size, bloom_shift;
     ElfW(Sym) *p;
@@ -962,7 +962,7 @@ static Elf32_Word elf_gnu_hash (const unsigned char *name)
     return h;
 }
 
-static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
+static void update_gnu_hash(BRIMState *s1, Section *gnu_hash)
 {
     int *old_to_new_syms;
     ElfW(Sym) *new_syms;
@@ -978,10 +978,10 @@ static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
 
     strtab = dynsym->link->data;
     nb_syms = dynsym->data_offset / sizeof(ElfW(Sym));
-    new_syms = tcc_malloc(nb_syms * sizeof(ElfW(Sym)));
-    old_to_new_syms = tcc_malloc(nb_syms * sizeof(int));
-    hash = tcc_malloc(nb_syms * sizeof(Elf32_Word));
-    nextbuck = tcc_malloc(nb_syms * sizeof(int));
+    new_syms = brim_malloc(nb_syms * sizeof(ElfW(Sym)));
+    old_to_new_syms = brim_malloc(nb_syms * sizeof(int));
+    hash = brim_malloc(nb_syms * sizeof(Elf32_Word));
+    nextbuck = brim_malloc(nb_syms * sizeof(int));
 
     /* calculate hashes and copy undefs */
     p = (ElfW(Sym) *)dynsym->data;
@@ -1002,13 +1002,13 @@ static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
     bloom = (addr_t *) (void *) &ptr[4];
     buckets = (Elf32_Word*) (void *) &bloom[bloom_size];
     chain = &buckets[nbuckets];
-    buck = tcc_malloc(nbuckets * sizeof(*buck));
+    buck = brim_malloc(nbuckets * sizeof(*buck));
 
     if (gnu_hash->data_offset != 4 * 4 +
 				 PTR_SIZE * bloom_size +
 				 nbuckets * 4 +
 				 (nb_syms - (q - new_syms)) * 4)
-	tcc_error_noabort ("gnu_hash size incorrect");
+	brim_error_noabort ("gnu_hash size incorrect");
 
     /* find buckets */
     for(i = 0; i < nbuckets; i++)
@@ -1050,10 +1050,10 @@ static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
     }
 
     memcpy(dynsym->data, new_syms, nb_syms * sizeof(ElfW(Sym)));
-    tcc_free(new_syms);
-    tcc_free(hash);
-    tcc_free(buck);
-    tcc_free(nextbuck);
+    brim_free(new_syms);
+    brim_free(hash);
+    brim_free(buck);
+    brim_free(nextbuck);
 
     update_relocs(s1, dynsym, old_to_new_syms, 0);
 
@@ -1063,15 +1063,15 @@ static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
 	ElfW(Half) *newver, *versym = (ElfW(Half) *)vs->data;
 
 	if (1/*versym*/) {
-            newver = tcc_malloc(nb_syms * sizeof(*newver));
+            newver = brim_malloc(nb_syms * sizeof(*newver));
 	    for (i = 0; i < nb_syms; i++)
 	        newver[old_to_new_syms[i]] = versym[i];
 	    memcpy(vs->data, newver, nb_syms * sizeof(*newver));
-	    tcc_free(newver);
+	    brim_free(newver);
 	}
     }
 
-    tcc_free(old_to_new_syms);
+    brim_free(old_to_new_syms);
 
     /* rebuild hash */
     ptr = (Elf32_Word *) dynsym->hash->data;
@@ -1081,7 +1081,7 @@ static void update_gnu_hash(TCCState *s1, Section *gnu_hash)
 
 /* relocate symbol table, resolve undefined symbols if do_resolve is
    true and output error if undefined symbol. */
-ST_FUNC void relocate_syms(TCCState *s1, Section *symtab, int do_resolve)
+ST_FUNC void relocate_syms(BRIMState *s1, Section *symtab, int do_resolve)
 {
     ElfW(Sym) *sym;
     int sym_bind, sh_num;
@@ -1093,9 +1093,9 @@ ST_FUNC void relocate_syms(TCCState *s1, Section *symtab, int do_resolve)
             if (do_resolve == 2) /* relocating dynsym */
                 continue;
             name = (char *) s1->symtab->link->data + sym->st_name;
-            /* Use ld.so to resolve symbol for us (for tcc -run) */
+            /* Use ld.so to resolve symbol for us (for brim -run) */
             if (do_resolve) {
-#if defined TCC_IS_NATIVE && !defined TCC_TARGET_PE
+#if defined BRIM_IS_NATIVE && !defined BRIM_TARGET_PE
                 /* dlsym() needs the undecorated name.  */
                 const char *name_ud = &name[s1->leading_underscore];
                 void *addr = NULL;
@@ -1128,7 +1128,7 @@ ST_FUNC void relocate_syms(TCCState *s1, Section *symtab, int do_resolve)
             if (sym_bind == STB_WEAK)
                 sym->st_value = 0;
             else
-                tcc_error_noabort("unresolved reference to '%s'", name);
+                brim_error_noabort("unresolved reference to '%s'", name);
 
         } else if (sh_num < SHN_LORESERVE) {
             /* add section base */
@@ -1140,7 +1140,7 @@ ST_FUNC void relocate_syms(TCCState *s1, Section *symtab, int do_resolve)
 
 /* relocate a given section (CPU dependent) by applying the relocations
    in the associated relocation section */
-static void relocate_section(TCCState *s1, Section *s, Section *sr)
+static void relocate_section(BRIMState *s1, Section *s, Section *sr)
 {
     ElfW_Rel *rel;
     ElfW(Sym) *sym;
@@ -1175,27 +1175,27 @@ static void relocate_section(TCCState *s1, Section *s, Section *sr)
     /* if the relocation is allocated, we change its symbol table */
     if (sr->sh_flags & SHF_ALLOC) {
         sr->link = s1->dynsym;
-        if (s1->output_type & TCC_OUTPUT_DYN) {
+        if (s1->output_type & BRIM_OUTPUT_DYN) {
             size_t r = (uint8_t*)qrel - sr->data;
             if (sizeof ((Stab_Sym*)0)->n_value < PTR_SIZE
                 && 0 == strcmp(s->name, ".stab"))
                 r = 0; /* cannot apply 64bit relocation to 32bit value */
             sr->data_offset = sr->sh_size = r;
-#ifdef CONFIG_TCC_PIE
+#ifdef CONFIG_BRIM_PIE
             if (r && (s->sh_flags & SHF_EXECINSTR))
-                tcc_warning("%d relocations to %s", (unsigned)(r / sizeof *qrel), s->name);
+                brim_warning("%d relocations to %s", (unsigned)(r / sizeof *qrel), s->name);
 #endif
         }
     }
 #endif
 
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     dynarray_reset(&s1->pcrel_hi_entries, &s1->nb_pcrel_hi_entries);
 #endif
 }
 
 /* relocate all sections */
-ST_FUNC void relocate_sections(TCCState *s1)
+ST_FUNC void relocate_sections(BRIMState *s1)
 {
     int i;
     Section *s, *sr;
@@ -1205,10 +1205,10 @@ ST_FUNC void relocate_sections(TCCState *s1)
         if (sr->sh_type != SHT_RELX)
             continue;
         s = s1->sections[sr->sh_info];
-#ifndef TCC_TARGET_MACHO
+#ifndef BRIM_TARGET_MACHO
         if (s != s1->got
             || s1->static_link
-            || s1->output_type == TCC_OUTPUT_MEMORY)
+            || s1->output_type == BRIM_OUTPUT_MEMORY)
 #endif
         {
             relocate_section(s1, s, sr);
@@ -1227,18 +1227,18 @@ ST_FUNC void relocate_sections(TCCState *s1)
 #ifndef ELF_OBJ_ONLY
 /* count the number of dynamic relocations so that we can reserve
    their space */
-static int prepare_dynamic_rel(TCCState *s1, Section *sr)
+static int prepare_dynamic_rel(BRIMState *s1, Section *sr)
 {
     int count = 0;
-#if defined(TCC_TARGET_I386) || defined(TCC_TARGET_X86_64) || \
-    defined(TCC_TARGET_ARM) || defined(TCC_TARGET_ARM64) || \
-    defined(TCC_TARGET_RISCV64)
+#if defined(BRIM_TARGET_I386) || defined(BRIM_TARGET_X86_64) || \
+    defined(BRIM_TARGET_ARM) || defined(BRIM_TARGET_ARM64) || \
+    defined(BRIM_TARGET_RISCV64)
     ElfW_Rel *rel;
     for_each_elem(sr, 0, rel, ElfW_Rel) {
         int sym_index = ELFW(R_SYM)(rel->r_info);
         int type = ELFW(R_TYPE)(rel->r_info);
         switch(type) {
-#if defined(TCC_TARGET_I386)
+#if defined(BRIM_TARGET_I386)
         case R_386_32:
             if (!get_sym_attr(s1, sym_index, 0)->dyn_index
                 && ((ElfW(Sym)*)symtab_section->data + sym_index)->st_shndx == SHN_UNDEF) {
@@ -1246,23 +1246,23 @@ static int prepare_dynamic_rel(TCCState *s1, Section *sr)
                 rel->r_info = ELFW(R_INFO)(sym_index, R_386_RELATIVE);
                 break;
             }
-#elif defined(TCC_TARGET_X86_64)
+#elif defined(BRIM_TARGET_X86_64)
         case R_X86_64_32:
         case R_X86_64_32S:
         case R_X86_64_64:
-#elif defined(TCC_TARGET_ARM)
+#elif defined(BRIM_TARGET_ARM)
         case R_ARM_ABS32:
         case R_ARM_TARGET1:
-#elif defined(TCC_TARGET_ARM64)
+#elif defined(BRIM_TARGET_ARM64)
         case R_AARCH64_ABS32:
         case R_AARCH64_ABS64:
-#elif defined(TCC_TARGET_RISCV64)
+#elif defined(BRIM_TARGET_RISCV64)
         case R_RISCV_32:
         case R_RISCV_64:
 #endif
             count++;
             break;
-#if defined(TCC_TARGET_I386)
+#if defined(BRIM_TARGET_I386)
         case R_386_PC32:
 	{
 	    ElfW(Sym) *sym = &((ElfW(Sym) *)symtab_section->data)[sym_index];
@@ -1275,7 +1275,7 @@ static int prepare_dynamic_rel(TCCState *s1, Section *sr)
 	        break;
 	    }
 	}
-#elif defined(TCC_TARGET_X86_64)
+#elif defined(BRIM_TARGET_X86_64)
         case R_X86_64_PC32:
 	{
 	    ElfW(Sym) *sym = &((ElfW(Sym) *)symtab_section->data)[sym_index];
@@ -1288,10 +1288,10 @@ static int prepare_dynamic_rel(TCCState *s1, Section *sr)
 	        break;
 	    }
 	}
-#elif defined(TCC_TARGET_ARM64)
+#elif defined(BRIM_TARGET_ARM64)
         case R_AARCH64_PREL32:
 #endif
-            if (s1->output_type != TCC_OUTPUT_DLL)
+            if (s1->output_type != BRIM_OUTPUT_DLL)
                 break;
             if (get_sym_attr(s1, sym_index, 0)->dyn_index)
                 count++;
@@ -1306,7 +1306,7 @@ static int prepare_dynamic_rel(TCCState *s1, Section *sr)
 #endif
 
 #ifdef NEED_BUILD_GOT
-static int build_got(TCCState *s1)
+static int build_got(BRIMState *s1)
 {
     /* if no got, then create it */
     s1->got = new_section(s1, ".got", SHT_PROGBITS, SHF_ALLOC | SHF_WRITE);
@@ -1321,7 +1321,7 @@ static int build_got(TCCState *s1)
    in s1->symtab. When creating the dynamic symbol table entry for the GOT
    relocation, use 'size' and 'info' for the corresponding symbol metadata.
    Returns the offset of the GOT or (if any) PLT entry. */
-static struct sym_attr * put_got_entry(TCCState *s1, int dyn_reloc_type,
+static struct sym_attr * put_got_entry(BRIMState *s1, int dyn_reloc_type,
                                        int sym_index)
 {
     int need_plt_entry;
@@ -1419,7 +1419,7 @@ static struct sym_attr * put_got_entry(TCCState *s1, int dyn_reloc_type,
 /* build GOT and PLT entries */
 /* Two passes because R_JMP_SLOT should become first. Some targets
    (arm, arm64) do not allow mixing R_JMP_SLOT and R_GLOB_DAT. */
-ST_FUNC void build_got_entries(TCCState *s1, int got_sym)
+ST_FUNC void build_got_entries(BRIMState *s1, int got_sym)
 {
     Section *s;
     ElfW_Rel *rel;
@@ -1439,7 +1439,7 @@ redo:
             type = ELFW(R_TYPE)(rel->r_info);
             gotplt_entry = gotplt_entry_type(type);
             if (gotplt_entry == -1) {
-                tcc_error_noabort ("Unknown relocation type for got: %d", type);
+                brim_error_noabort ("Unknown relocation type for got: %d", type);
                 continue;
             }
             sym_index = ELFW(R_SYM)(rel->r_info);
@@ -1451,19 +1451,19 @@ redo:
 
             /* Automatically create PLT/GOT [entry] if it is an undefined
 	       reference (resolved at runtime), or the symbol is absolute,
-	       probably created by tcc_add_symbol, and thus on 64-bit
+	       probably created by brim_add_symbol, and thus on 64-bit
 	       targets might be too far from application code.  */
             if (gotplt_entry == AUTO_GOTPLT_ENTRY) {
                 if (sym->st_shndx == SHN_UNDEF) {
                     ElfW(Sym) *esym;
 		    int dynindex;
                     if (!PCRELATIVE_DLLPLT
-                        && (s1->output_type & TCC_OUTPUT_DYN))
+                        && (s1->output_type & BRIM_OUTPUT_DYN))
                         continue;
 		    /* Relocations for UNDEF symbols would normally need
 		       to be transferred into the executable or shared object.
 		       If that were done AUTO_GOTPLT_ENTRY wouldn't exist.
-		       But TCC doesn't do that (at least for exes), so we
+		       But BRIM doesn't do that (at least for exes), so we
 		       need to resolve all such relocs locally.  And that
 		       means PLT slots for functions in DLLs and COPY relocs for
 		       data symbols.  COPY relocs were generated in
@@ -1481,36 +1481,36 @@ redo:
 			    goto jmp_slot;
 		    }
                 } else if (sym->st_shndx == SHN_ABS) {
-                    if (sym->st_value == 0) /* from tcc_add_btstub() */
+                    if (sym->st_value == 0) /* from brim_add_btstub() */
                         continue;
-#ifndef TCC_TARGET_ARM
+#ifndef BRIM_TARGET_ARM
                     if (PTR_SIZE != 8)
                         continue;
 #endif
-                    /* from tcc_add_symbol(): on 64 bit platforms these
+                    /* from brim_add_symbol(): on 64 bit platforms these
                        need to go through .got */
                 } else
                     continue;
             }
 
-#ifdef TCC_TARGET_I386
+#ifdef BRIM_TARGET_I386
             if ((type == R_386_PLT32 || type == R_386_PC32) &&
 		sym->st_shndx != SHN_UNDEF &&
                 (ELFW(ST_VISIBILITY)(sym->st_other) != STV_DEFAULT ||
 		 ELFW(ST_BIND)(sym->st_info) == STB_LOCAL ||
-		 s1->output_type & TCC_OUTPUT_EXE)) {
+		 s1->output_type & BRIM_OUTPUT_EXE)) {
 		if (pass != 0)
 		    continue;
                 rel->r_info = ELFW(R_INFO)(sym_index, R_386_PC32);
                 continue;
             }
 #endif
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
             if ((type == R_X86_64_PLT32 || type == R_X86_64_PC32) &&
 		sym->st_shndx != SHN_UNDEF &&
                 (ELFW(ST_VISIBILITY)(sym->st_other) != STV_DEFAULT ||
 		 ELFW(ST_BIND)(sym->st_info) == STB_LOCAL ||
-		 s1->output_type & TCC_OUTPUT_EXE)) {
+		 s1->output_type & BRIM_OUTPUT_EXE)) {
 		if (pass != 0)
 		    continue;
                 rel->r_info = ELFW(R_INFO)(sym_index, R_X86_64_PC32);
@@ -1519,7 +1519,7 @@ redo:
 #endif
             reloc_type = code_reloc(type);
             if (reloc_type == -1) {
-                tcc_error_noabort ("Unknown relocation type: %d", type);
+                brim_error_noabort ("Unknown relocation type: %d", type);
                 continue;
             }
 
@@ -1556,7 +1556,7 @@ redo:
 }
 #endif /* def NEED_BUILD_GOT */
 
-ST_FUNC int set_global_sym(TCCState *s1, const char *name, Section *sec, addr_t offs)
+ST_FUNC int set_global_sym(BRIMState *s1, const char *name, Section *sec, addr_t offs)
 {
     int shn = sec ? sec->sh_num : offs || !name ? SHN_ABS : SHN_UNDEF;
     if (sec && offs == -1)
@@ -1565,7 +1565,7 @@ ST_FUNC int set_global_sym(TCCState *s1, const char *name, Section *sec, addr_t 
         ELFW(ST_INFO)(name ? STB_GLOBAL : STB_LOCAL, STT_NOTYPE), 0, shn, name);
 }
 
-static void add_init_array_defines(TCCState *s1, const char *section_name)
+static void add_init_array_defines(BRIMState *s1, const char *section_name)
 {
     Section *s;
     addr_t end_offset;
@@ -1583,7 +1583,7 @@ static void add_init_array_defines(TCCState *s1, const char *section_name)
     set_global_sym(s1, buf, s, end_offset);
 }
 
-ST_FUNC void add_array (TCCState *s1, const char *sec, int c)
+ST_FUNC void add_array (BRIMState *s1, const char *sec, int c)
 {
     Section *s;
     s = find_section(s1, sec);
@@ -1593,8 +1593,8 @@ ST_FUNC void add_array (TCCState *s1, const char *sec, int c)
     section_ptr_add(s, PTR_SIZE);
 }
 
-#ifdef CONFIG_TCC_BCHECK
-ST_FUNC void tcc_add_bcheck(TCCState *s1)
+#ifdef CONFIG_BRIM_BCHECK
+ST_FUNC void brim_add_bcheck(BRIMState *s1)
 {
     if (0 == s1->do_bounds_check)
         return;
@@ -1604,7 +1604,7 @@ ST_FUNC void tcc_add_bcheck(TCCState *s1)
 
 /* set symbol to STB_LOCAL and resolve. The point is to not export it as
    a dynamic symbol to allow so's to have one each with a different value. */
-static void set_local_sym(TCCState *s1, const char *name, Section *s, int offset)
+static void set_local_sym(BRIMState *s1, const char *name, Section *s, int offset)
 {
     int c = find_elf_sym(s1->symtab, name);
     if (c) {
@@ -1616,20 +1616,20 @@ static void set_local_sym(TCCState *s1, const char *name, Section *s, int offset
 }
 
 /* avoid generating debug/test_coverage code for stub functions */
-static void tcc_compile_string_no_debug(TCCState *s, const char *str)
+static void brim_compile_string_no_debug(BRIMState *s, const char *str)
 {
     int save_do_debug = s->do_debug;
     int save_test_coverage = s->test_coverage;
 
     s->do_debug = 0;
     s->test_coverage = 0;
-    tcc_compile_string(s, str);
+    brim_compile_string(s, str);
     s->do_debug = save_do_debug;
     s->test_coverage = save_test_coverage;
 }
 
-#ifdef CONFIG_TCC_BACKTRACE
-static void put_ptr(TCCState *s1, Section *s, int offs)
+#ifdef CONFIG_BRIM_BACKTRACE
+static void put_ptr(BRIMState *s1, Section *s, int offs)
 {
     int c;
     c = set_global_sym(s1, NULL, s, offs);
@@ -1638,7 +1638,7 @@ static void put_ptr(TCCState *s1, Section *s, int offs)
     section_ptr_add(s, PTR_SIZE);
 }
 
-ST_FUNC void tcc_add_btstub(TCCState *s1)
+ST_FUNC void brim_add_btstub(BRIMState *s1)
 {
     Section *s;
     int n, o, *p;
@@ -1649,7 +1649,7 @@ ST_FUNC void tcc_add_btstub(TCCState *s1)
     /* Align to PTR_SIZE */
     section_add(s, 0, PTR_SIZE);
     o = s->data_offset;
-    /* create a struct rt_context (see tccrun.c) */
+    /* create a struct rt_context (see brimrun.c) */
     if (s1->dwarf) {
         put_ptr(s1, dwarf_line_section, 0);
         put_ptr(s1, dwarf_line_section, -1);
@@ -1668,20 +1668,20 @@ ST_FUNC void tcc_add_btstub(TCCState *s1)
     /* skip esym_start/esym_end/elf_str (not loaded) */
     section_ptr_add(s, 3 * PTR_SIZE);
 
-    if (s1->output_type == TCC_OUTPUT_MEMORY && 0 == s1->dwarf) {
+    if (s1->output_type == BRIM_OUTPUT_MEMORY && 0 == s1->dwarf) {
         put_ptr(s1, text_section, 0);
     } else {
         /* prog_base : local nameless symbol with offset 0 at SHN_ABS */
         put_ptr(s1, NULL, 0);
-#if defined TCC_TARGET_MACHO
+#if defined BRIM_TARGET_MACHO
         /* adjust for __PAGEZERO */
-        if (s1->dwarf == 0 && s1->output_type == TCC_OUTPUT_EXE)
+        if (s1->dwarf == 0 && s1->output_type == BRIM_OUTPUT_EXE)
             write64le(data_section->data + data_section->data_offset - PTR_SIZE,
 	              (uint64_t)1 << 32);
 #endif
     }
     n = 3 * PTR_SIZE;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
     if (s1->do_bounds_check) {
         put_ptr(s1, bounds_section, 0);
         n -= PTR_SIZE;
@@ -1693,7 +1693,7 @@ ST_FUNC void tcc_add_btstub(TCCState *s1)
     p[1] = s1->dwarf;
     // if (s->data_offset - o != 10*PTR_SIZE + 2*sizeof (int)) exit(99);
 
-    if (s1->output_type == TCC_OUTPUT_MEMORY) {
+    if (s1->output_type == BRIM_OUTPUT_MEMORY) {
         set_global_sym(s1, __rt_info, s, o);
         return;
     }
@@ -1703,27 +1703,27 @@ ST_FUNC void tcc_add_btstub(TCCState *s1)
         "extern void __bt_init(),__bt_exit(),__bt_init_dll();"
         "static void *__rt_info[];"
         "__attribute__((constructor)) static void __bt_init_rt(){");
-#ifdef TCC_TARGET_PE
-    if (s1->output_type == TCC_OUTPUT_DLL)
-#ifdef CONFIG_TCC_BCHECK
+#ifdef BRIM_TARGET_PE
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+#ifdef CONFIG_BRIM_BCHECK
         cstr_printf(&cstr, "__bt_init_dll(%d);", s1->do_bounds_check);
 #else
         cstr_printf(&cstr, "__bt_init_dll(0);");
 #endif
 #endif
     cstr_printf(&cstr, "__bt_init(__rt_info,%d);}",
-        s1->output_type != TCC_OUTPUT_DLL);
+        s1->output_type != BRIM_OUTPUT_DLL);
     /* In case dlcose is called by application */
     cstr_printf(&cstr,
         "__attribute__((destructor)) static void __bt_exit_rt(){"
         "__bt_exit(__rt_info);}");
-    tcc_compile_string_no_debug(s1, cstr.data);
+    brim_compile_string_no_debug(s1, cstr.data);
     cstr_free(&cstr);
     set_local_sym(s1, __rt_info, s, o);
 }
-#endif /* def CONFIG_TCC_BACKTRACE */
+#endif /* def CONFIG_BRIM_BACKTRACE */
 
-static void tcc_tcov_add_file(TCCState *s1, const char *filename)
+static void brim_tcov_add_file(BRIMState *s1, const char *filename)
 {
     CString cstr;
     void *ptr;
@@ -1756,132 +1756,132 @@ static void tcc_tcov_add_file(TCCState *s1, const char *filename)
         "__attribute__((destructor)) static void __tcov_exit() {"
         "__store_test_coverage(__tcov_data);"
         "}");
-    tcc_compile_string_no_debug(s1, cstr.data);
+    brim_compile_string_no_debug(s1, cstr.data);
     cstr_free(&cstr);
     set_local_sym(s1, &"___tcov_data"[!s1->leading_underscore], tcov_section, 0);
 }
 
-#ifdef TCC_TARGET_UNIX
+#ifdef BRIM_TARGET_UNIX
 /* add libc crt1/crti objects */
-ST_FUNC void tccelf_add_crtbegin(TCCState *s1)
+ST_FUNC void brimelf_add_crtbegin(BRIMState *s1)
 {
 #if TARGETOS_OpenBSD
-    if (s1->output_type != TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crt0.o");
-    if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtbeginS.o");
+    if (s1->output_type != BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crt0.o");
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtbeginS.o");
     else
-        tcc_add_crt(s1, "crtbegin.o");
+        brim_add_crt(s1, "crtbegin.o");
 #elif TARGETOS_FreeBSD || TARGETOS_NetBSD
-    if (s1->output_type != TCC_OUTPUT_DLL)
+    if (s1->output_type != BRIM_OUTPUT_DLL)
 #if TARGETOS_FreeBSD
-        tcc_add_crt(s1, "crt1.o");
+        brim_add_crt(s1, "crt1.o");
 #else
-        tcc_add_crt(s1, "crt0.o");
+        brim_add_crt(s1, "crt0.o");
 #endif
-    tcc_add_crt(s1, "crti.o");
+    brim_add_crt(s1, "crti.o");
     if (s1->static_link)
-        tcc_add_crt(s1, "crtbeginT.o");
-    else if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtbeginS.o");
+        brim_add_crt(s1, "crtbeginT.o");
+    else if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtbeginS.o");
     else
-        tcc_add_crt(s1, "crtbegin.o");
+        brim_add_crt(s1, "crtbegin.o");
 #elif TARGETOS_ANDROID
-    if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtbegin_so.o");
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtbegin_so.o");
     else
-        tcc_add_crt(s1, "crtbegin_dynamic.o");
+        brim_add_crt(s1, "crtbegin_dynamic.o");
 #else
-    if (s1->output_type != TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crt1.o");
-    tcc_add_crt(s1, "crti.o");
+    if (s1->output_type != BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crt1.o");
+    brim_add_crt(s1, "crti.o");
 #endif
 }
 
-ST_FUNC void tccelf_add_crtend(TCCState *s1)
+ST_FUNC void brimelf_add_crtend(BRIMState *s1)
 {
 #if TARGETOS_OpenBSD
-    if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtendS.o");
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtendS.o");
     else
-        tcc_add_crt(s1, "crtend.o");
+        brim_add_crt(s1, "crtend.o");
 #elif TARGETOS_FreeBSD || TARGETOS_NetBSD
-    if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtendS.o");
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtendS.o");
     else
-        tcc_add_crt(s1, "crtend.o");
-    tcc_add_crt(s1, "crtn.o");
+        brim_add_crt(s1, "crtend.o");
+    brim_add_crt(s1, "crtn.o");
 #elif TARGETOS_ANDROID
-    if (s1->output_type == TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crtend_so.o");
+    if (s1->output_type == BRIM_OUTPUT_DLL)
+        brim_add_crt(s1, "crtend_so.o");
     else
-        tcc_add_crt(s1, "crtend_android.o");
+        brim_add_crt(s1, "crtend_android.o");
 #else
-    tcc_add_crt(s1, "crtn.o");
+    brim_add_crt(s1, "crtn.o");
 #endif
 }
-#endif /* TCC_TARGET_UNIX */
+#endif /* BRIM_TARGET_UNIX */
 
-#ifndef TCC_TARGET_PE
-/* add tcc runtime libraries */
-ST_FUNC void tcc_add_runtime(TCCState *s1)
+#ifndef BRIM_TARGET_PE
+/* add brim runtime libraries */
+ST_FUNC void brim_add_runtime(BRIMState *s1)
 {
     s1->filetype = 0;
 
-#ifdef CONFIG_TCC_BCHECK
-    tcc_add_bcheck(s1);
+#ifdef CONFIG_BRIM_BCHECK
+    brim_add_bcheck(s1);
 #endif
-    tcc_add_pragma_libs(s1);
+    brim_add_pragma_libs(s1);
 
     /* add libc */
     if (!s1->nostdlib) {
         int lpthread = s1->option_pthread;
 
-#ifdef CONFIG_TCC_BCHECK
-        if (s1->do_bounds_check && s1->output_type != TCC_OUTPUT_DLL) {
-            tcc_add_support(s1, "bcheck.o");
+#ifdef CONFIG_BRIM_BCHECK
+        if (s1->do_bounds_check && s1->output_type != BRIM_OUTPUT_DLL) {
+            brim_add_support(s1, "bcheck.o");
 # if !(TARGETOS_OpenBSD || TARGETOS_NetBSD)
-            tcc_add_library(s1, "dl");
+            brim_add_library(s1, "dl");
 # endif
             lpthread = 1;
         }
 #endif
-#ifdef CONFIG_TCC_BACKTRACE
+#ifdef CONFIG_BRIM_BACKTRACE
         if (s1->do_backtrace) {
-            if (s1->output_type & TCC_OUTPUT_EXE)
-                tcc_add_support(s1, "bt-exe.o");
-            if (s1->output_type != TCC_OUTPUT_DLL)
-                tcc_add_support(s1, "bt-log.o");
-            tcc_add_btstub(s1);
+            if (s1->output_type & BRIM_OUTPUT_EXE)
+                brim_add_support(s1, "bt-exe.o");
+            if (s1->output_type != BRIM_OUTPUT_DLL)
+                brim_add_support(s1, "bt-log.o");
+            brim_add_btstub(s1);
             lpthread = 1;
         }
 #endif
         if (lpthread)
-            tcc_add_library(s1, "pthread");
-        tcc_add_library(s1, "c");
-#ifdef TCC_LIBGCC
+            brim_add_library(s1, "pthread");
+        brim_add_library(s1, "c");
+#ifdef BRIM_LIBGCC
         if (!s1->static_link) {
-            if (TCC_LIBGCC[0] == '/')
-                tcc_add_file(s1, TCC_LIBGCC);
+            if (BRIM_LIBGCC[0] == '/')
+                brim_add_file(s1, BRIM_LIBGCC);
             else
-                tcc_add_dll(s1, TCC_LIBGCC, AFF_PRINT_ERROR);
+                brim_add_dll(s1, BRIM_LIBGCC, AFF_PRINT_ERROR);
         }
 #endif
-#if defined TCC_TARGET_ARM && TARGETOS_FreeBSD
-        tcc_add_library(s1, "gcc_s"); // unwind code
+#if defined BRIM_TARGET_ARM && TARGETOS_FreeBSD
+        brim_add_library(s1, "gcc_s"); // unwind code
 #endif
-        if (TCC_LIBTCC1[0])
-            tcc_add_support(s1, TCC_LIBTCC1);
-#ifndef TCC_TARGET_MACHO
-        if (s1->output_type != TCC_OUTPUT_MEMORY)
-            tccelf_add_crtend(s1);
+        if (BRIM_LIBBRIM1[0])
+            brim_add_support(s1, BRIM_LIBBRIM1);
+#ifndef BRIM_TARGET_MACHO
+        if (s1->output_type != BRIM_OUTPUT_MEMORY)
+            brimelf_add_crtend(s1);
 #endif
     }
 }
-#endif /* ndef TCC_TARGET_PE */
+#endif /* ndef BRIM_TARGET_PE */
 
 /* set _etext/_edata/_end  f=0:set  f=1:when_needed  f=2,3:just_update */
-static void set_linker_sym(TCCState *s1, const char *name, Section *sec, int f)
+static void set_linker_sym(BRIMState *s1, const char *name, Section *sec, int f)
 {
     int sym_index, esym_index, defined;
     ElfW(Sym) *sym, *esym;
@@ -1897,7 +1897,7 @@ static void set_linker_sym(TCCState *s1, const char *name, Section *sec, int f)
             break;
     case 0:
         if (defined) {
-            tcc_warning("linker symbol '%s' already defined", name);
+            brim_warning("linker symbol '%s' already defined", name);
             break;
         }
         sym_index = set_global_sym(s1, name, sec, -1);
@@ -1916,7 +1916,7 @@ static void set_linker_sym(TCCState *s1, const char *name, Section *sec, int f)
 /* add various standard linker symbols (must be done after the
    sections are filled (for example after allocating common
    symbols)) */
-static void tcc_add_linker_symbols(TCCState *s1)
+static void brim_add_linker_symbols(BRIMState *s1)
 {
     char buf[1024];
     int i;
@@ -1929,7 +1929,7 @@ static void tcc_add_linker_symbols(TCCState *s1)
     set_global_sym(s1, "__executable_start", NULL, ELF_START_ADDR);
 #endif
 
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     /* XXX should be .sdata+0x800, not .data+0x800 */
     set_global_sym(s1, "__global_pointer$", data_section, 0x800);
 #endif
@@ -1967,7 +1967,7 @@ static void tcc_add_linker_symbols(TCCState *s1)
     }
 }
 
-ST_FUNC void resolve_common_syms(TCCState *s1)
+ST_FUNC void resolve_common_syms(BRIMState *s1)
 {
     ElfW(Sym) *sym;
 
@@ -1982,12 +1982,12 @@ ST_FUNC void resolve_common_syms(TCCState *s1)
     }
 
     /* Now assign linker provided symbols their value.  */
-    if (s1->output_type != TCC_OUTPUT_DLL)
-        tcc_add_linker_symbols(s1);
+    if (s1->output_type != BRIM_OUTPUT_DLL)
+        brim_add_linker_symbols(s1);
 }
 
 #ifndef ELF_OBJ_ONLY
-ST_FUNC void fill_got_entry(TCCState *s1, ElfW_Rel *rel)
+ST_FUNC void fill_got_entry(BRIMState *s1, ElfW_Rel *rel)
 {
     int sym_index = ELFW(R_SYM) (rel->r_info);
     ElfW(Sym) *sym = &((ElfW(Sym) *) symtab_section->data)[sym_index];
@@ -2005,7 +2005,7 @@ ST_FUNC void fill_got_entry(TCCState *s1, ElfW_Rel *rel)
 }
 
 /* Perform relocation to GOT or PLT entries */
-ST_FUNC void fill_got(TCCState *s1)
+ST_FUNC void fill_got(BRIMState *s1)
 {
     Section *s;
     ElfW_Rel *rel;
@@ -2034,7 +2034,7 @@ ST_FUNC void fill_got(TCCState *s1)
 
 /* See put_got_entry for a description.  This is the second stage
    where GOT references to local defined symbols are rewritten.  */
-static void fill_local_got_entries(TCCState *s1)
+static void fill_local_got_entries(BRIMState *s1)
 {
     ElfW_Rel *rel;
     if (!s1->got->reloc)
@@ -2046,7 +2046,7 @@ static void fill_local_got_entries(TCCState *s1)
 	    struct sym_attr *attr = get_sym_attr(s1, sym_index, 0);
 	    unsigned offset = attr->got_offset;
 	    if (offset != rel->r_offset - s1->got->sh_addr)
-	        tcc_error_noabort("fill_local_got_entries: huh?");
+	        brim_error_noabort("fill_local_got_entries: huh?");
 	    rel->r_info = ELFW(R_INFO)(0, R_RELATIVE);
 #if SHT_RELX == SHT_RELA
 	    rel->r_addend = sym->st_value;
@@ -2060,7 +2060,7 @@ static void fill_local_got_entries(TCCState *s1)
 
 /* Bind symbols of executable: resolve undefined symbols from exported symbols
    in shared libraries */
-static void bind_exe_dynsyms(TCCState *s1, int is_PIE)
+static void bind_exe_dynsyms(BRIMState *s1, int is_PIE)
 {
     const char *name;
     int sym_index, index;
@@ -2135,7 +2135,7 @@ static void bind_exe_dynsyms(TCCState *s1, int is_PIE)
                 if (ELFW(ST_BIND)(sym->st_info) == STB_WEAK ||
                     !strcmp(name, "_fp_hw")) {
                 } else {
-                    tcc_error_noabort("unresolved reference to '%s'", name);
+                    brim_error_noabort("unresolved reference to '%s'", name);
                 }
             }
         }
@@ -2149,7 +2149,7 @@ static void bind_exe_dynsyms(TCCState *s1, int is_PIE)
    search symbol first in executable and then in libraries. Therefore a
    reference to a symbol already defined by a library can still be resolved by
    a symbol in the executable.   With -rdynamic, export all defined symbols */
-static void bind_libs_dynsyms(TCCState *s1)
+static void bind_libs_dynsyms(BRIMState *s1)
 {
     const char *name;
     int dynsym_index;
@@ -2168,7 +2168,7 @@ static void bind_libs_dynsyms(TCCState *s1)
             if (esym->st_shndx == SHN_UNDEF) {
                 /* weak symbols can stay undefined */
                 if (ELFW(ST_BIND)(esym->st_info) != STB_WEAK)
-                    tcc_warning("unresolved dynamic reference to '%s'", name);
+                    brim_warning("unresolved dynamic reference to '%s'", name);
             }
         }
     }
@@ -2178,7 +2178,7 @@ static void bind_libs_dynsyms(TCCState *s1)
    non local symbols they define can resolve a reference in another shared
    library or in the executable. Correspondingly, it allows undefined local
    symbols to be resolved by other shared libraries or by the executable. */
-static void export_global_syms(TCCState *s1)
+static void export_global_syms(BRIMState *s1)
 {
     int dynindex, index;
     const char *name;
@@ -2195,7 +2195,7 @@ static void export_global_syms(TCCState *s1)
 }
 
 /* decide if an unallocated section should be output. */
-static int set_sec_sizes(TCCState *s1)
+static int set_sec_sizes(BRIMState *s1)
 {
     int i;
     Section *s;
@@ -2208,7 +2208,7 @@ static int set_sec_sizes(TCCState *s1)
         if (s->sh_type == SHT_RELX && !(s->sh_flags & SHF_ALLOC)) {
             /* when generating a DLL, we include relocations but
                we may patch them */
-            if ((file_type & TCC_OUTPUT_DYN)
+            if ((file_type & BRIM_OUTPUT_DYN)
                 && (s1->sections[s->sh_info]->sh_flags & SHF_ALLOC)) {
                 int count = prepare_dynamic_rel(s1, s);
                 if (count) {
@@ -2220,7 +2220,7 @@ static int set_sec_sizes(TCCState *s1)
                 }
             }
         } else if ((s->sh_flags & SHF_ALLOC)
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
                    || s->sh_type == SHT_ARM_ATTRIBUTES
 #endif
                    || s1->do_debug) {
@@ -2258,7 +2258,7 @@ struct dyn_inf {
    program headers are filled since they contain info about the layout.
    We do the following ordering: interp, symbol tables, relocations, progbits,
    nobits */
-static int sort_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
+static int sort_sections(BRIMState *s1, int *sec_order, struct dyn_inf *d)
 {
     Section *s;
     int i, j, k, f, f0, n;
@@ -2277,7 +2277,7 @@ static int sort_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
         } else {
             j = 0x700;
         }
-        if (j >= 0x700 && s1->output_format != TCC_OUTPUT_FORMAT_ELF)
+        if (j >= 0x700 && s1->output_format != BRIM_OUTPUT_FORMAT_ELF)
             s->sh_size = 0, j = 0x900;
 
         if (s->sh_type == SHT_SYMTAB || s->sh_type == SHT_DYNSYM) {
@@ -2407,7 +2407,7 @@ static ElfW(Phdr) *update_phdr(ElfW(Phdr) *ph, int type, Section *s, addr_t addr
 
 /* Assign sections to segments and decide how are sections laid out when loaded
    in memory. This function also fills corresponding program headers. */
-static int layout_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
+static int layout_sections(BRIMState *s1, int *sec_order, struct dyn_inf *d)
 {
     Section *s;
     addr_t addr, tmp, align, s_align, base;
@@ -2434,10 +2434,10 @@ static int layout_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
     if (s1->seen_execstack)
         execstack = phnum++;
     d->phnum = phnum;
-    d->phdr = tcc_mallocz(phnum * sizeof(ElfW(Phdr)));
+    d->phdr = brim_mallocz(phnum * sizeof(ElfW(Phdr)));
 
     file_offset = 0;
-    if (s1->output_format == TCC_OUTPUT_FORMAT_ELF) {
+    if (s1->output_format == BRIM_OUTPUT_FORMAT_ELF) {
         file_offset = (sizeof(ElfW(Ehdr)) + phnum * sizeof(ElfW(Phdr)) + 3) & -4;
         file_offset += d->shnum * sizeof (ElfW(Shdr));
     }
@@ -2447,7 +2447,7 @@ static int layout_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
         s_align = s1->section_align;
 
     addr = ELF_START_ADDR;
-    if (s1->output_type & TCC_OUTPUT_DYN)
+    if (s1->output_type & BRIM_OUTPUT_DYN)
         addr = 0;
 
     if (s1->has_text_addr) {
@@ -2483,7 +2483,7 @@ static int layout_sections(TCCState *s1, int *sec_order, struct dyn_inf *d)
 
         if ((f & SHFX_NEWPH) && n) {
             /* different rwx section flags */
-            if (s1->output_format == TCC_OUTPUT_FORMAT_ELF) {
+            if (s1->output_format == BRIM_OUTPUT_FORMAT_ELF) {
                 /* if in the middle of a page, w e duplicate the page in
                    memory so that one copy is RX and the other is RW */
                 if ((addr & (s_align - 1)) != 0)
@@ -2576,7 +2576,7 @@ static void put_dt(Section *dynamic, int dt, addr_t val)
 
 /* Fill the dynamic section with tags describing the address and size of
    sections */
-static void fill_dynamic(TCCState *s1, struct dyn_inf *dyninf)
+static void fill_dynamic(BRIMState *s1, struct dyn_inf *dyninf)
 {
     Section *dynamic = dyninf->dynamic;
     Section *s;
@@ -2647,10 +2647,10 @@ static void fill_dynamic(TCCState *s1, struct dyn_inf *dyninf)
 
 /* Remove gaps between RELX sections.
    These gaps are a result of final_sections_reloc. Here some relocs are removed.
-   The gaps are then filled with 0 in tcc_output_elf. The 0 is intepreted as
+   The gaps are then filled with 0 in brim_output_elf. The 0 is intepreted as
    R_...NONE reloc. This does work on most targets but on OpenBSD/arm64 this
    is illegal. OpenBSD/arm64 does not support R_...NONE reloc. */
-static void update_reloc_sections(TCCState *s1, struct dyn_inf *dyninf)
+static void update_reloc_sections(BRIMState *s1, struct dyn_inf *dyninf)
 {
     int i;
     unsigned long file_offset = 0;
@@ -2679,7 +2679,7 @@ static void update_reloc_sections(TCCState *s1, struct dyn_inf *dyninf)
 
 /* Create an ELF file on disk.
    This function handle ELF specific layout requirements */
-static int tcc_output_elf(TCCState *s1, FILE *f, int phnum, ElfW(Phdr) *phdr)
+static int brim_output_elf(BRIMState *s1, FILE *f, int phnum, ElfW(Phdr) *phdr)
 {
     int i, shnum, offset, size, file_type;
     Section *s;
@@ -2711,28 +2711,28 @@ static int tcc_output_elf(TCCState *s1, FILE *f, int phnum, ElfW(Phdr) *phdr)
     ehdr.e_ident[EI_OSABI] = ELFOSABI_OPENBSD;
 #elif TARGETOS_NetBSD
     ehdr.e_ident[EI_OSABI] = ELFOSABI_NETBSD;
-#elif defined TCC_TARGET_ARM && defined TCC_ARM_EABI
+#elif defined BRIM_TARGET_ARM && defined BRIM_ARM_EABI
     ehdr.e_flags = EF_ARM_EABI_VER5;
     ehdr.e_flags |= s1->float_abi == ARM_HARD_FLOAT
         ? EF_ARM_VFP_FLOAT : EF_ARM_SOFT_FLOAT;
-#elif defined TCC_TARGET_ARM
+#elif defined BRIM_TARGET_ARM
     ehdr.e_ident[EI_OSABI] = ELFOSABI_ARM;
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
     /* XXX should be configurable */
     ehdr.e_flags = EF_RISCV_FLOAT_ABI_DOUBLE;
 #endif
 
-    if (file_type == TCC_OUTPUT_OBJ) {
+    if (file_type == BRIM_OUTPUT_OBJ) {
         ehdr.e_type = ET_REL;
     } else {
-        if (file_type & TCC_OUTPUT_DYN)
+        if (file_type & BRIM_OUTPUT_DYN)
             ehdr.e_type = ET_DYN;
         else
             ehdr.e_type = ET_EXEC;
         if (s1->elf_entryname)
             ehdr.e_entry = get_sym_addr(s1, s1->elf_entryname, 1, 0);
         else
-            ehdr.e_entry = get_sym_addr(s1, "_start", !!(file_type & TCC_OUTPUT_EXE), 0);
+            ehdr.e_entry = get_sym_addr(s1, "_start", !!(file_type & BRIM_OUTPUT_EXE), 0);
         if (ehdr.e_entry == (addr_t)-1)
             ehdr.e_entry = text_section->sh_addr;
         if (s1->nb_errors)
@@ -2741,7 +2741,7 @@ static int tcc_output_elf(TCCState *s1, FILE *f, int phnum, ElfW(Phdr) *phdr)
 
     sort_syms(s1, s1->symtab);
 
-    ehdr.e_machine = EM_TCC_TARGET;
+    ehdr.e_machine = EM_BRIM_TARGET;
     ehdr.e_version = EV_CURRENT;
     ehdr.e_shoff = (sizeof(ElfW(Ehdr)) + phnum * sizeof(ElfW(Phdr)) + 3) & -4;
     ehdr.e_ehsize = sizeof(ElfW(Ehdr));
@@ -2795,7 +2795,7 @@ static int tcc_output_elf(TCCState *s1, FILE *f, int phnum, ElfW(Phdr) *phdr)
     return 0;
 }
 
-static int tcc_output_binary(TCCState *s1, FILE *f)
+static int brim_output_binary(BRIMState *s1, FILE *f)
 {
     Section *s;
     int i, offset, size;
@@ -2818,32 +2818,32 @@ static int tcc_output_binary(TCCState *s1, FILE *f)
 }
 
 /* Write an elf, coff or "binary" file */
-static int tcc_write_elf_file(TCCState *s1, const char *filename, int phnum,
+static int brim_write_elf_file(BRIMState *s1, const char *filename, int phnum,
                               ElfW(Phdr) *phdr)
 {
     int fd, mode, file_type, ret;
     FILE *f;
 
     file_type = s1->output_type;
-    if (file_type == TCC_OUTPUT_OBJ)
+    if (file_type == BRIM_OUTPUT_OBJ)
         mode = 0666;
     else
         mode = 0777;
     unlink(filename);
     fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, mode);
     if (fd < 0 || (f = fdopen(fd, "wb")) == NULL)
-        return tcc_error_noabort("could not write '%s: %s'", filename, strerror(errno));
+        return brim_error_noabort("could not write '%s: %s'", filename, strerror(errno));
     if (s1->verbose)
         printf("<- %s\n", filename);
-#ifdef TCC_TARGET_COFF
-    if (s1->output_format == TCC_OUTPUT_FORMAT_COFF)
-        tcc_output_coff(s1, f);
+#ifdef BRIM_TARGET_COFF
+    if (s1->output_format == BRIM_OUTPUT_FORMAT_COFF)
+        brim_output_coff(s1, f);
     else
 #endif
-    if (s1->output_format == TCC_OUTPUT_FORMAT_ELF)
-        ret = tcc_output_elf(s1, f, phnum, phdr);
+    if (s1->output_format == BRIM_OUTPUT_FORMAT_ELF)
+        ret = brim_output_elf(s1, f, phnum, phdr);
     else
-        ret = tcc_output_binary(s1, f);
+        ret = brim_output_binary(s1, f);
     fclose(f);
 
     return ret;
@@ -2852,13 +2852,13 @@ static int tcc_write_elf_file(TCCState *s1, const char *filename, int phnum,
 #ifndef ELF_OBJ_ONLY
 /* order sections according to sec_order, remove sections
    that we aren't going to output.  */
-static void reorder_sections(TCCState *s1, int *sec_order)
+static void reorder_sections(BRIMState *s1, int *sec_order)
 {
     int i, nnew, k, *backmap;
     Section **snew, *s;
     ElfW(Sym) *sym;
 
-    backmap = tcc_malloc(s1->nb_sections * sizeof(backmap[0]));
+    backmap = brim_malloc(s1->nb_sections * sizeof(backmap[0]));
     for (i = 0, nnew = 0, snew = NULL; i < s1->nb_sections; i++) {
 	k = sec_order ? sec_order[i] : i;
 	s = s1->sections[k];
@@ -2881,14 +2881,14 @@ static void reorder_sections(TCCState *s1, int *sec_order)
                 if (sym->st_shndx < s1->nb_sections)
                     sym->st_shndx = backmap[sym->st_shndx];
     }
-    tcc_free(s1->sections);
+    brim_free(s1->sections);
     s1->sections = snew;
     s1->nb_sections = nnew;
-    tcc_free(backmap);
+    brim_free(backmap);
 }
 
-#ifdef TCC_TARGET_ARM
-static void create_arm_attribute_section(TCCState *s1)
+#ifdef BRIM_TARGET_ARM
+static void create_arm_attribute_section(BRIMState *s1)
 {
    // Needed for DLL support.
     static const unsigned char arm_attr[] = {
@@ -2897,7 +2897,7 @@ static void create_arm_attribute_section(TCCState *s1)
         'a', 'e', 'a', 'b', 'i', 0x00,   // "aeabi"
         0x01, 0x22, 0x00, 0x00, 0x00,    // 'File Attributes', size 0x22
         0x05, 0x36, 0x00,                // 'CPU_name', "6"
-#if CONFIG_TCC_CPUVER >= 7
+#if CONFIG_BRIM_CPUVER >= 7
         0x06, 0x0a,                      // 'CPU_arch', 'v7'
 #else
         0x06, 0x06,                      // 'CPU_arch', 'v6'
@@ -2927,8 +2927,8 @@ static void create_arm_attribute_section(TCCState *s1)
 }
 #endif
 
-#ifdef TCC_TARGET_RISCV64
-static void create_riscv_attribute_section(TCCState *s1)
+#ifdef BRIM_TARGET_RISCV64
+static void create_riscv_attribute_section(BRIMState *s1)
 {
     static const unsigned char riscv_attr[] = {
         0x41,                           /* 'A' */
@@ -2976,7 +2976,7 @@ static void fill_bsd_note(Section *s, int type,
     memcpy (ptr + sizeof(ElfW(Nhdr)) + 8, &data, 4);
 }
 
-static Section *create_bsd_note_section(TCCState *s1,
+static Section *create_bsd_note_section(BRIMState *s1,
 					const char *name,
 					const char *value)
 {
@@ -3008,11 +3008,11 @@ static Section *create_bsd_note_section(TCCState *s1,
 }
 #endif
 
-static void alloc_sec_names(TCCState *s1, int is_obj);
+static void alloc_sec_names(BRIMState *s1, int is_obj);
 
 /* Output an elf, coff or binary file */
 /* XXX: suppress unneeded sections */
-static int elf_output_file(TCCState *s1, const char *filename)
+static int elf_output_file(BRIMState *s1, const char *filename)
 {
     int i, ret, file_type, *sec_order;
     struct dyn_inf dyninf = {0};
@@ -3024,11 +3024,11 @@ static int elf_output_file(TCCState *s1, const char *filename)
     interp = dynstr = dynamic = NULL;
     sec_order = NULL;
 
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
     create_arm_attribute_section (s1);
 #endif
 
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     create_riscv_attribute_section(s1);
 #endif
 
@@ -3045,11 +3045,11 @@ static int elf_output_file(TCCState *s1, const char *filename)
 #endif
 
         /* if linking, also link in runtime libraries (libc, libgcc, etc.) */
-        tcc_add_runtime(s1);
+        brim_add_runtime(s1);
 	resolve_common_syms(s1);
 
         if (!s1->static_link) {
-            if (file_type & TCC_OUTPUT_EXE) {
+            if (file_type & BRIM_OUTPUT_EXE) {
                 /* add interpreter section only if executable */
                 interp = new_section(s1, ".interp", SHT_PROGBITS, SHF_ALLOC);
                 interp->sh_addralign = 1;
@@ -3071,21 +3071,21 @@ static int elf_output_file(TCCState *s1, const char *filename)
             dynamic->sh_entsize = sizeof(ElfW(Dyn));
 
             got_sym = build_got(s1);
-            if (file_type & TCC_OUTPUT_EXE) {
-                bind_exe_dynsyms(s1, file_type & TCC_OUTPUT_DYN);
+            if (file_type & BRIM_OUTPUT_EXE) {
+                bind_exe_dynsyms(s1, file_type & BRIM_OUTPUT_DYN);
                 if (s1->nb_errors)
                     goto the_end;
             }
             build_got_entries(s1, got_sym);
-            if (file_type & TCC_OUTPUT_EXE) {
+            if (file_type & BRIM_OUTPUT_EXE) {
                 bind_libs_dynsyms(s1);
             } else {
                 /* shared library case: simply export all global symbols */
                 export_global_syms(s1);
             }
-#if TCC_EH_FRAME
+#if BRIM_EH_FRAME
 	    /* fill with initial data */
-	    tcc_eh_frame_hdr(s1, 0);
+	    brim_eh_frame_hdr(s1, 0);
 #endif
 	    dyninf.gnu_hash = create_gnu_hash(s1);
         } else {
@@ -3108,14 +3108,14 @@ static int elf_output_file(TCCState *s1, const char *filename)
                    put_elf_str(dynstr, s1->rpath));
 
         dt_flags_1 = DF_1_NOW;
-        if (file_type & TCC_OUTPUT_DYN) {
+        if (file_type & BRIM_OUTPUT_DYN) {
             if (s1->soname)
                 put_dt(dynamic, DT_SONAME, put_elf_str(dynstr, s1->soname));
             /* XXX: currently, since we do not handle PIC code, we
                must relocate the readonly segments */
             if (textrel)
                 put_dt(dynamic, DT_TEXTREL, 0);
-            if (file_type & TCC_OUTPUT_EXE)
+            if (file_type & BRIM_OUTPUT_EXE)
                 dt_flags_1 = DF_1_NOW | DF_1_PIE;
 	    if (s1->znodelete)
 		dt_flags_1 |= DF_1_NODELETE;
@@ -3137,15 +3137,15 @@ static int elf_output_file(TCCState *s1, const char *filename)
     /* create and fill .shstrtab section */
     alloc_sec_names(s1, 0);
     /* this array is used to reorder sections in the output file */
-    sec_order = tcc_malloc(sizeof(int) * 2 * s1->nb_sections);
+    sec_order = brim_malloc(sizeof(int) * 2 * s1->nb_sections);
     /* compute section to program header mapping */
     layout_sections(s1, sec_order, &dyninf);
 
         if (dynamic) {
             /* put in GOT the dynamic section address and relocate PLT */
             write32le(s1->got->data, dynamic->sh_addr);
-            if (file_type == TCC_OUTPUT_EXE
-                || (RELOCATE_DLLPLT && (file_type & TCC_OUTPUT_DYN)))
+            if (file_type == BRIM_OUTPUT_EXE
+                || (RELOCATE_DLLPLT && (file_type & BRIM_OUTPUT_DYN)))
                 relocate_plt(s1);
             /* relocate symbols in .dynsym now that final addresses are known */
             relocate_syms(s1, s1->dynsym, 2);
@@ -3163,7 +3163,7 @@ static int elf_output_file(TCCState *s1, const char *filename)
             fill_dynamic(s1, &dyninf);
 	}
         /* Perform relocation to GOT or PLT entries */
-        if (file_type == TCC_OUTPUT_EXE && s1->static_link)
+        if (file_type == BRIM_OUTPUT_EXE && s1->static_link)
             fill_got(s1);
         else if (s1->got)
             fill_local_got_entries(s1);
@@ -3172,21 +3172,21 @@ static int elf_output_file(TCCState *s1, const char *filename)
         update_gnu_hash(s1, dyninf.gnu_hash);
 
     reorder_sections(s1, sec_order);
-#if TCC_EH_FRAME
+#if BRIM_EH_FRAME
     /* fill with final data */
-    tcc_eh_frame_hdr(s1, 1);
+    brim_eh_frame_hdr(s1, 1);
 #endif
     /* Create the ELF file with name 'filename' */
-    ret = tcc_write_elf_file(s1, filename, dyninf.phnum, dyninf.phdr);
+    ret = brim_write_elf_file(s1, filename, dyninf.phnum, dyninf.phdr);
  the_end:
-    tcc_free(sec_order);
-    tcc_free(dyninf.phdr);
+    brim_free(sec_order);
+    brim_free(dyninf.phdr);
     return ret;
 }
 #endif /* ndef ELF_OBJ_ONLY */
 
 /* Allocate strings for section names */
-static void alloc_sec_names(TCCState *s1, int is_obj)
+static void alloc_sec_names(BRIMState *s1, int is_obj)
 {
     int i;
     Section *s, *strsec;
@@ -3204,7 +3204,7 @@ static void alloc_sec_names(TCCState *s1, int is_obj)
 }
 
 /* Output an elf .o file */
-static int elf_output_obj(TCCState *s1, const char *filename)
+static int elf_output_obj(BRIMState *s1, const char *filename)
 {
     Section *s;
     int i, ret, file_offset;
@@ -3220,20 +3220,20 @@ static int elf_output_obj(TCCState *s1, const char *filename)
             file_offset += s->sh_size;
     }
     /* Create the ELF file with name 'filename' */
-    ret = tcc_write_elf_file(s1, filename, 0, NULL);
+    ret = brim_write_elf_file(s1, filename, 0, NULL);
     return ret;
 }
 
-LIBTCCAPI int tcc_output_file(TCCState *s, const char *filename)
+LIBBRIMAPI int brim_output_file(BRIMState *s, const char *filename)
 {
     s->nb_errors = 0;
     if (s->test_coverage)
-        tcc_tcov_add_file(s, filename);
-    if (s->output_type == TCC_OUTPUT_OBJ)
+        brim_tcov_add_file(s, filename);
+    if (s->output_type == BRIM_OUTPUT_OBJ)
         return elf_output_obj(s, filename);
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     return  pe_output_file(s, filename);
-#elif defined TCC_TARGET_MACHO
+#elif defined BRIM_TARGET_MACHO
     return macho_output_file(s, filename);
 #else
     return elf_output_file(s, filename);
@@ -3256,7 +3256,7 @@ ST_FUNC void *load_data(int fd, unsigned long file_offset, unsigned long size)
 {
     void *data;
 
-    data = tcc_malloc(size);
+    data = brim_malloc(size);
     lseek(fd, file_offset, SEEK_SET);
     full_read(fd, data, size);
     return data;
@@ -3269,7 +3269,7 @@ typedef struct SectionMergeInfo {
     uint8_t link_once;         /* true if link once section */
 } SectionMergeInfo;
 
-ST_FUNC int tcc_object_type(int fd, ElfW(Ehdr) *h)
+ST_FUNC int brim_object_type(int fd, ElfW(Ehdr) *h)
 {
     int size = full_read(fd, h, sizeof *h);
     if (size == sizeof *h && 0 == memcmp(h, ELFMAG, 4)) {
@@ -3280,7 +3280,7 @@ ST_FUNC int tcc_object_type(int fd, ElfW(Ehdr) *h)
     } else if (size >= 8) {
         if (0 == memcmp(h, ARMAG, 8))
             return AFF_BINTYPE_AR;
-#ifdef TCC_TARGET_COFF
+#ifdef BRIM_TARGET_COFF
         if (((struct filehdr*)h)->f_magic == COFF_C67_MAGIC)
             return AFF_BINTYPE_C67;
 #endif
@@ -3290,7 +3290,7 @@ ST_FUNC int tcc_object_type(int fd, ElfW(Ehdr) *h)
 
 /* load an object file and merge it with current files */
 /* XXX: handle correctly stab (debug) info */
-ST_FUNC int tcc_load_object_file(TCCState *s1,
+ST_FUNC int brim_load_object_file(BRIMState *s1,
                                 int fd, unsigned long file_offset)
 {
     ElfW(Ehdr) ehdr;
@@ -3307,18 +3307,18 @@ ST_FUNC int tcc_load_object_file(TCCState *s1,
     Section *s;
 
     lseek(fd, file_offset, SEEK_SET);
-    if (tcc_object_type(fd, &ehdr) != AFF_BINTYPE_REL)
+    if (brim_object_type(fd, &ehdr) != AFF_BINTYPE_REL)
         goto invalid;
     /* test CPU specific stuff */
     if (ehdr.e_ident[5] != ELFDATA2LSB ||
-        ehdr.e_machine != EM_TCC_TARGET) {
+        ehdr.e_machine != EM_BRIM_TARGET) {
 invalid:
-        return tcc_error_noabort("invalid object file");
+        return brim_error_noabort("invalid object file");
     }
     /* read sections */
     shdr = load_data(fd, file_offset + ehdr.e_shoff,
                      sizeof(ElfW(Shdr)) * ehdr.e_shnum);
-    sm_table = tcc_mallocz(sizeof(SectionMergeInfo) * ehdr.e_shnum);
+    sm_table = brim_mallocz(sizeof(SectionMergeInfo) * ehdr.e_shnum);
 
     /* load section names */
     sh = &shdr[ehdr.e_shstrndx];
@@ -3337,7 +3337,7 @@ invalid:
         sh = &shdr[i];
         if (sh->sh_type == SHT_SYMTAB) {
             if (symtab) {
-                tcc_error_noabort("object must contain only one symtab");
+                brim_error_noabort("object must contain only one symtab");
                 goto the_end;
             }
             nb_syms = sh->sh_size / sizeof(ElfW(Sym));
@@ -3379,7 +3379,7 @@ invalid:
             sh->sh_type != SHT_PREINIT_ARRAY &&
             sh->sh_type != SHT_INIT_ARRAY &&
             sh->sh_type != SHT_FINI_ARRAY
-#ifdef TCC_ARM_EABI
+#ifdef BRIM_ARM_EABI
             /* Added in commit f99d3de221db23e322c6c18c8249282e27726c25
                but suppressed in 3cfaaaf1eb97d858e583412616f68f75fdad5da5
                So don't load it in order to avoid dangling references from
@@ -3408,7 +3408,7 @@ invalid:
                 && strcmp (s->name, ".note.GNU-stack")
                 && (sh->sh_type != SHT_NOBITS || s->sh_type != SHT_PROGBITS)
                 ) {
-                tcc_error_noabort("section type conflict: %s %02x <> %02x", s->name, sh->sh_type, s->sh_type);
+                brim_error_noabort("section type conflict: %s %02x <> %02x", s->name, sh->sh_type, s->sh_type);
                 goto the_end;
             }
             if (!strncmp(sh_name, ".gnu.linkonce", 13)) {
@@ -3452,7 +3452,7 @@ invalid:
         if (!strcmp(sh_name, ".note.GNU-stack"))
             s1->seen_execstack |=
                 SHF_ALLOC | (s->sh_flags & (SHF_WRITE|SHF_EXECINSTR));
-#if defined TCC_TARGET_ARM || defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64
+#if defined BRIM_TARGET_ARM || defined BRIM_TARGET_ARM64 || defined BRIM_TARGET_RISCV64
         /* align code sections to instruction lenght */
         /* This is needed if we compile a c file after this */
         if (s->sh_flags & SHF_EXECINSTR)
@@ -3496,7 +3496,7 @@ invalid:
         goto done;
 
     /* resolve symbols */
-    old_to_new_syms = tcc_mallocz(nb_syms * sizeof(int));
+    old_to_new_syms = brim_mallocz(nb_syms * sizeof(int));
 
     sym = symtab + 1;
     for(i = 1; i < nb_syms; i++, sym++) {
@@ -3557,22 +3557,22 @@ invalid:
                 sym_index = old_to_new_syms[sym_index];
                 /* ignore link_once in rel section. */
                 if (!sym_index && !sm_table[sh->sh_info].link_once
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
                     && type != R_ARM_V4BX
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
                     && type != R_RISCV_ALIGN
                     && type != R_RISCV_RELAX
 #endif
                    ) {
                 invalid_reloc:
-                    tcc_error_noabort("Invalid relocation entry [%2d] '%s' @ %.8x",
+                    brim_error_noabort("Invalid relocation entry [%2d] '%s' @ %.8x",
                         i, strsec + sh->sh_name, (int)rel->r_offset);
                     goto the_end;
                 }
                 rel->r_info = ELFW(R_INFO)(sym_index, type);
                 /* offset the relocation offset */
                 rel->r_offset += offseti;
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
                 /* Jumps and branches from a Thumb code to a PLT entry need
                    special handling since PLT entries are ARM code.
                    Unconditional bl instructions referencing PLT entries are
@@ -3593,12 +3593,12 @@ invalid:
  done:
     ret = !s1->nb_errors - 1; /* errors possibly from set_elf_sym() */
  the_end:
-    tcc_free(symtab);
-    tcc_free(strtab);
-    tcc_free(old_to_new_syms);
-    tcc_free(sm_table);
-    tcc_free(strsec);
-    tcc_free(shdr);
+    brim_free(symtab);
+    brim_free(strtab);
+    brim_free(old_to_new_syms);
+    brim_free(sm_table);
+    brim_free(strsec);
+    brim_free(shdr);
     return ret;
 }
 
@@ -3641,7 +3641,7 @@ static int read_ar_header(int fd, int offset, ArchiveHeader *hdr)
 }
 
 /* load only the objects which resolve undefined symbols */
-static int tcc_load_alacarte(TCCState *s1, int fd, int size, int entrysize)
+static int brim_load_alacarte(BRIMState *s1, int fd, int size, int entrysize)
 {
     int i, bound, nsyms, sym_index, len, ret = -1;
     unsigned long long off;
@@ -3651,7 +3651,7 @@ static int tcc_load_alacarte(TCCState *s1, int fd, int size, int entrysize)
     ElfW(Sym) *sym;
     ArchiveHeader hdr;
 
-    data = tcc_malloc(size);
+    data = brim_malloc(size);
     if (full_read(fd, data, size) != size)
         goto invalid;
     nsyms = get_be(data, entrysize);
@@ -3672,25 +3672,25 @@ static int tcc_load_alacarte(TCCState *s1, int fd, int size, int entrysize)
             len = read_ar_header(fd, off, &hdr);
             if (len <= 0 || memcmp(hdr.ar_fmag, ARFMAG, 2)) {
         invalid:
-                tcc_error_noabort("invalid archive");
+                brim_error_noabort("invalid archive");
                 goto the_end;
             }
             off += len;
             if (s1->verbose == 2)
                 printf("   -> %s\n", hdr.ar_name);
-            if (tcc_load_object_file(s1, fd, off) < 0)
+            if (brim_load_object_file(s1, fd, off) < 0)
                 goto the_end;
             ++bound;
         }
     } while(bound);
     ret = 0;
  the_end:
-    tcc_free(data);
+    brim_free(data);
     return ret;
 }
 
 /* load a '.a' file */
-ST_FUNC int tcc_load_archive(TCCState *s1, int fd, int alacarte)
+ST_FUNC int brim_load_archive(BRIMState *s1, int fd, int alacarte)
 {
     ArchiveHeader hdr;
     /* char magic[8]; */
@@ -3707,19 +3707,19 @@ ST_FUNC int tcc_load_archive(TCCState *s1, int fd, int alacarte)
         if (len == 0)
             return 0;
         if (len < 0)
-            return tcc_error_noabort("invalid archive");
+            return brim_error_noabort("invalid archive");
         file_offset += len;
         size = strtol(hdr.ar_size, NULL, 0);
         if (alacarte) {
             /* coff symbol table : we handle it */
             if (!strcmp(hdr.ar_name, "/"))
-                return tcc_load_alacarte(s1, fd, size, 4);
+                return brim_load_alacarte(s1, fd, size, 4);
             if (!strcmp(hdr.ar_name, "/SYM64/"))
-                return tcc_load_alacarte(s1, fd, size, 8);
-        } else if (tcc_object_type(fd, &ehdr) == AFF_BINTYPE_REL) {
+                return brim_load_alacarte(s1, fd, size, 8);
+        } else if (brim_object_type(fd, &ehdr) == AFF_BINTYPE_REL) {
             if (s1->verbose == 2)
                 printf("   -> %s\n", hdr.ar_name);
-            if (tcc_load_object_file(s1, fd, file_offset) < 0)
+            if (brim_load_object_file(s1, fd, file_offset) < 0)
                 return -1;
         }
         /* align to even */
@@ -3730,10 +3730,10 @@ ST_FUNC int tcc_load_archive(TCCState *s1, int fd, int alacarte)
 #ifndef ELF_OBJ_ONLY
 /* Set LV[I] to the global index of sym-version (LIB,VERSION).  Maybe resizes
    LV, maybe create a new entry for (LIB,VERSION).  */
-static void set_ver_to_ver(TCCState *s1, int *n, int **lv, int i, char *lib, char *version)
+static void set_ver_to_ver(BRIMState *s1, int *n, int **lv, int i, char *lib, char *version)
 {
     while (i >= *n) {
-        *lv = tcc_realloc(*lv, (*n + 1) * sizeof(**lv));
+        *lv = brim_realloc(*lv, (*n + 1) * sizeof(**lv));
         (*lv)[(*n)++] = -1;
     }
     if ((*lv)[i] == -1) {
@@ -3746,10 +3746,10 @@ static void set_ver_to_ver(TCCState *s1, int *n, int **lv, int i, char *lib, cha
               break;
         }
         if (v == nb_sym_versions) {
-            sym_versions = tcc_realloc (sym_versions,
+            sym_versions = brim_realloc (sym_versions,
                                         (v + 1) * sizeof(*sym_versions));
-            sym_versions[v].lib = tcc_strdup(lib);
-            sym_versions[v].version = tcc_strdup(version);
+            sym_versions[v].lib = brim_strdup(lib);
+            sym_versions[v].version = brim_strdup(version);
             sym_versions[v].out_index = 0;
             sym_versions[v].prev_same_lib = prev_same_lib;
             nb_sym_versions++;
@@ -3761,11 +3761,11 @@ static void set_ver_to_ver(TCCState *s1, int *n, int **lv, int i, char *lib, cha
 /* Associates symbol SYM_INDEX (in dynsymtab) with sym-version index
    VERNDX.  */
 static void
-set_sym_version(TCCState *s1, int sym_index, int verndx)
+set_sym_version(BRIMState *s1, int sym_index, int verndx)
 {
     if (sym_index >= nb_sym_to_version) {
         int newelems = sym_index ? sym_index * 2 : 1;
-        sym_to_version = tcc_realloc(sym_to_version,
+        sym_to_version = brim_realloc(sym_to_version,
                                      newelems * sizeof(*sym_to_version));
         memset(sym_to_version + nb_sym_to_version, -1,
                (newelems - nb_sym_to_version) * sizeof(*sym_to_version));
@@ -3784,7 +3784,7 @@ struct versym_info {
 };
 
 
-static void store_version(TCCState *s1, struct versym_info *v, char *dynstr)
+static void store_version(BRIMState *s1, struct versym_info *v, char *dynstr)
 {
     char *lib, *version;
     uint32_t next;
@@ -3862,7 +3862,7 @@ static void store_version(TCCState *s1, struct versym_info *v, char *dynstr)
 /* load a library / DLL
    'level = 0' means that the DLL is referenced by the user
    (so it should be added as DT_NEEDED in the generated ELF file) */
-ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level)
+ST_FUNC int brim_load_dll(BRIMState *s1, int fd, const char *filename, int level)
 {
     ElfW(Ehdr) ehdr;
     ElfW(Shdr) *shdr, *sh, *sh1;
@@ -3879,8 +3879,8 @@ ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level)
 
     /* test CPU specific stuff */
     if (ehdr.e_ident[5] != ELFDATA2LSB ||
-        ehdr.e_machine != EM_TCC_TARGET) {
-        return tcc_error_noabort("bad architecture");
+        ehdr.e_machine != EM_BRIM_TARGET) {
+        return brim_error_noabort("bad architecture");
     }
 
     /* read sections */
@@ -3925,17 +3925,17 @@ ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level)
         goto the_end;
 
     /* compute the real library name */
-    soname = tcc_basename(filename);
+    soname = brim_basename(filename);
     for(i = 0, dt = dynamic; i < nb_dts; i++, dt++)
         if (dt->d_tag == DT_SONAME)
             soname = dynstr + dt->d_un.d_val;
 
     /* if the dll is already loaded, do not load it */
-    if (tcc_add_dllref(s1, soname, level)->found)
+    if (brim_add_dllref(s1, soname, level)->found)
         goto ret_success;
 
     if (v.nb_versyms != nb_syms)
-        tcc_free (v.versym), v.versym = NULL;
+        brim_free (v.versym), v.versym = NULL;
     else
         store_version(s1, &v, dynstr);
 
@@ -3958,23 +3958,23 @@ ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level)
        (recursive loading can break linking of libraries) */
     /* following DT_NEEDED is needed for the dynamic loader (libdl.so),
        but it is no longer needed, when linking a library or a program.
-       When tcc output mode is OUTPUT_MEM,
-       tcc calls dlopen, which handles DT_NEEDED for us */
+       When brim output mode is OUTPUT_MEM,
+       brim calls dlopen, which handles DT_NEEDED for us */
 
 #if 0
     for(i = 0, dt = dynamic; i < nb_dts; i++, dt++)
         if (dt->d_tag == DT_RPATH)
-            tcc_add_library_path(s1, dynstr + dt->d_un.d_val);
+            brim_add_library_path(s1, dynstr + dt->d_un.d_val);
 
     /* load all referenced DLLs */
     for(i = 0, dt = dynamic; i < nb_dts; i++, dt++) {
         switch(dt->d_tag) {
         case DT_NEEDED:
             name = dynstr + dt->d_un.d_val;
-            if (tcc_add_dllref(s1, name, -1))
+            if (brim_add_dllref(s1, name, -1))
                 continue;
-            if (tcc_add_dll(s1, name, AFF_REFERENCED_DLL) < 0) {
-                ret = tcc_error_noabort("referenced dll '%s' not found", name);
+            if (brim_add_dll(s1, name, AFF_REFERENCED_DLL) < 0) {
+                ret = brim_error_noabort("referenced dll '%s' not found", name);
                 goto the_end;
             }
         }
@@ -3984,20 +3984,20 @@ ST_FUNC int tcc_load_dll(TCCState *s1, int fd, const char *filename, int level)
  ret_success:
     ret = 0;
  the_end:
-    tcc_free(dynstr);
-    tcc_free(dynsym);
-    tcc_free(dynamic);
-    tcc_free(shdr);
-    tcc_free(v.local_ver);
-    tcc_free(v.verdef);
-    tcc_free(v.verneed);
-    tcc_free(v.versym);
+    brim_free(dynstr);
+    brim_free(dynsym);
+    brim_free(dynamic);
+    brim_free(shdr);
+    brim_free(v.local_ver);
+    brim_free(v.verdef);
+    brim_free(v.verneed);
+    brim_free(v.versym);
     return ret;
 }
 
 #define LD_TOK_NAME 256
 #define LD_TOK_EOF  (-1)
-static int ld_inp(TCCState *s1)
+static int ld_inp(BRIMState *s1)
 {
     int c = *s1->ld_p;
     if (c == 0)
@@ -4008,7 +4008,7 @@ static int ld_inp(TCCState *s1)
 #define ld_unget(s1, ch) if (ch != CH_EOF) --s1->ld_p
 
 /* return next ld script token */
-static int ld_next(TCCState *s1, char *name, int name_size)
+static int ld_next(BRIMState *s1, char *name, int name_size)
 {
     int c, d, ch;
     char *q;
@@ -4123,21 +4123,21 @@ static int ld_next(TCCState *s1, char *name, int name_size)
     return c;
 }
 
-static int ld_add_file(TCCState *s1, const char filename[])
+static int ld_add_file(BRIMState *s1, const char filename[])
 {
     if (filename[0] == '-' && filename[1] == 'l')
-        return tcc_add_library(s1, filename + 2);
+        return brim_add_library(s1, filename + 2);
     if (CONFIG_SYSROOT[0] != '\0' || !IS_ABSPATH(filename)) {
         /* lookup via library paths */
-        int ret = tcc_add_dll(s1, tcc_basename(filename), 0);
+        int ret = brim_add_dll(s1, brim_basename(filename), 0);
         if (ret != FILE_NOT_FOUND)
             return ret;
     }
-    return tcc_add_file_internal(s1, filename, AFF_PRINT_ERROR);
+    return brim_add_file_internal(s1, filename, AFF_PRINT_ERROR);
 }
 
 /* did static libraries add new undefined symbols? */
-static int new_undef_sym(TCCState *s1, int sym_offset)
+static int new_undef_sym(BRIMState *s1, int sym_offset)
 {
     while (sym_offset < s1->symtab->data_offset) {
         ElfW(Sym) *esym = (void*)(s1->symtab->data + sym_offset);
@@ -4148,7 +4148,7 @@ static int new_undef_sym(TCCState *s1, int sym_offset)
     return 0;
 }
 
-static int ld_add_file_list(TCCState *s1, const char *cmd)
+static int ld_add_file_list(BRIMState *s1, const char *cmd)
 {
     char filename[1024];
     int t, c, sym_offset, ret = 0;
@@ -4161,15 +4161,15 @@ repeat:
 
     t = ld_next(s1, filename, sizeof(filename));
     if (t != '(')
-        return tcc_error_noabort("expected '(' after %s", cmd);
+        return brim_error_noabort("expected '(' after %s", cmd);
     t = ld_next(s1, filename, sizeof(filename));
     for(;;) {
         if (t == LD_TOK_EOF) {
-            return tcc_error_noabort("unexpected end of file");
+            return brim_error_noabort("unexpected end of file");
         } else if (t == ')') {
             break;
         } else if (t != LD_TOK_NAME) {
-            return tcc_error_noabort("unexpected token '%c'", t);
+            return brim_error_noabort("unexpected token '%c'", t);
         } else if (!strcmp(filename, "AS_NEEDED")) {
             ret |= ld_add_file_list(s1, filename);
         } else if (c == 'I' || c == 'G' || c == 'A') {
@@ -4188,14 +4188,14 @@ repeat:
 
 /* interpret a subset of GNU ldscripts to handle the dummy libc.so
    files */
-ST_FUNC int tcc_load_ldscript(TCCState *s1, int fd)
+ST_FUNC int brim_load_ldscript(BRIMState *s1, int fd)
 {
     char cmd[64];
     int t, ret = 0, noscript = 1;
     unsigned char *text_ptr, *saved_ptr;
 
     saved_ptr = s1->ld_p;
-    s1->ld_p = text_ptr = (void*)tcc_load_text(fd);
+    s1->ld_p = text_ptr = (void*)brim_load_text(fd);
     for(;;) {
         t = ld_next(s1, cmd, sizeof(cmd));
         if (t == LD_TOK_EOF)
@@ -4210,13 +4210,13 @@ ST_FUNC int tcc_load_ldscript(TCCState *s1, int fd)
         } else if (noscript) {
             ret = FILE_NOT_RECOGNIZED;
         } else {
-            ret = tcc_error_noabort("unexpected '%s'", cmd);
+            ret = brim_error_noabort("unexpected '%s'", cmd);
         }
         if (ret < 0)
             break;
         noscript = 0;
     }
-    tcc_free(text_ptr);
+    brim_free(text_ptr);
     s1->ld_p = saved_ptr;
     return ret < 0 ? ret : -ret;
 }

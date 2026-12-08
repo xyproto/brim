@@ -68,11 +68,11 @@ void _tstart(void)
 }
 
 // =============================================
-// for 'tcc -run ,,,'
+// for 'brim -run ,,,'
 
 __attribute__((weak)) extern int __run_on_exit();
 
-int _runtmain(int argc, /* as tcc passed in */ char **argv)
+int _runtmain(int argc, /* as brim passed in */ char **argv)
 {
     int ret;
 #if defined UNICODE || defined __aarch64__
@@ -80,7 +80,7 @@ int _runtmain(int argc, /* as tcc passed in */ char **argv)
     __tgetmainargs(&__argc, &__targv, &_tenviron, 0, &start_info);
 #endif
 #ifdef UNICODE
-    /* may be wrong when tcc has received wildcards (*.c) */
+    /* may be wrong when brim has received wildcards (*.c) */
     if (argc < __argc) {
         __targv += __argc - argc;
         __argc = argc;

@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test tcc (x86_64-linux)
+    - name: make & test brim (x86_64-linux)
       run: ./configure && make && make test -k
 
   test-x86_64-osx:
@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test tcc (x86_64-osx)
+    - name: make & test brim (x86_64-osx)
       run: ./configure && make && make test -k
 
   test-aarch64-osx:
@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 2
     steps:
     - uses: actions/checkout@v4
-    - name: make & test tcc (aarch64-osx)
+    - name: make & test brim (aarch64-osx)
       run: ./configure && make && make test -k
 
   test-x86_64-win32:
@@ -39,7 +39,7 @@ jobs:
       run: |
         cd win32
         for /f "delims=" %%i in ('vswhere.exe -latest -property installationPath') do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" amd64
-        call build-tcc.bat -c cl -t x86_64
+        call build-brim.bat -c cl -t x86_64
         cd ..\tests
         call test-win32.bat all -k
 
@@ -53,7 +53,7 @@ jobs:
       run: |
         cd win32
         for /f "delims=" %%i in ('vswhere.exe -latest -property installationPath') do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x86
-        call build-tcc.bat -c cl -t i386
+        call build-brim.bat -c cl -t i386
         cd ..\tests
         call test-win32.bat -p c:\mingw32\bin all -k
 
@@ -67,7 +67,7 @@ jobs:
       run: |
         cd win32
         for /f "delims=" %%i in ('vswhere.exe -latest -property installationPath') do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" arm64
-        call build-tcc.bat -c cl -t arm64
+        call build-brim.bat -c cl -t arm64
         cd ..\tests
         call test-win32.bat -c clang all -k
 
@@ -77,7 +77,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test tcc (armv7-linux)
+      name: make & test brim (armv7-linux)
       with:
         arch: armv7
         distro: ubuntu22.04
@@ -95,7 +95,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test tcc (aarch64-linux)
+      name: make & test brim (aarch64-linux)
       with:
         arch: aarch64
         distro: ubuntu24.04
@@ -113,7 +113,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: uraimo/run-on-arch-action@v3
-      name: make & test tcc (riscv64-linux)
+      name: make & test brim (riscv64-linux)
       with:
         arch: riscv64
         distro: ubuntu22.04
@@ -130,7 +130,7 @@ jobs:
 #    timeout-minutes: 8
 #    steps:
 #    - uses: actions/checkout@v4
-#    - name: make & test tcc (riscv64-linux native)
+#    - name: make & test brim (riscv64-linux native)
 #      run: |
 #        uname -m  # riscv64
 #        ./configure && make && make test -k
@@ -145,5 +145,5 @@ jobs:
         sudo dpkg --add-architecture i386
         sudo apt-get update -q -y
         sudo apt-get install -q -y gcc-multilib libc6-dev:i386
-    - name: make & test tcc (i386-linux)
+    - name: make & test brim (i386-linux)
       run: ./configure --cpu=i386 --cc="gcc -m32" && make && make test -k

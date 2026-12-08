@@ -26,22 +26,22 @@ if "%TESTS%"=="" set TESTS=all -k
 
 set PATH=%CD%\..\win32;%PATH%
 
-for /f "delims=-" %%a in ('tcc.exe -dumpmachine') do set ARCH=%%a
+for /f "delims=-" %%a in ('brim.exe -dumpmachine') do set ARCH=%%a
 set ARCH=%ARCH:aarch=arm%
 set MACH=%ARCH:i386=x86%
 set MACH=%MACH:x86_64=amd64%
 rem echo ARCH:%ARCH%  MACHINE:%MACH%
 
 set CRTLIB=c:/windows/system32/msvcrt.dll
-set LIBTCC=libtcc.dll
+set LIBBRIM=libbrim.dll
 set LGCC=-lgcc
 if %CC%==gcc goto :c2
 
 set CRTLIB=msvcrt.lib
-set LIBTCC=libtcc.lib
+set LIBBRIM=libbrim.lib
 set LGCC=
 if exist %CRTLIB% goto :c3
-tcc -impdef msvcrt.dll
+brim -impdef msvcrt.dll
 lib >nul /def:msvcrt.def /out:%CRTLIB% /machine:%MACH%
 :c2
 if not exist %CRTLIB% echo test-win32.bat: error: %CRTLIB% not found&&exit /b 1
@@ -71,4 +71,4 @@ echo>>%CFG_MAK% SHELL = sh
 echo>>%CFG_MAK% test.ref: CFLAGS += %REF_LINK%
 
 if "%GMAKE%"=="" set GMAKE=make
-%GMAKE% TCC_LOCAL=tcc.exe LIBTCC=win32/%LIBTCC% %TESTS%
+%GMAKE% BRIM_LOCAL=brim.exe LIBBRIM=win32/%LIBBRIM% %TESTS%

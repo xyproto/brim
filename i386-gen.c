@@ -1,5 +1,5 @@
 /*
- *  X86 code generator for TCC
+ *  X86 code generator for BRIM
  * 
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -23,7 +23,7 @@
 /* number of available registers */
 #define NB_REGS         5
 #define NB_ASM_REGS     8
-#define CONFIG_TCC_ASM
+#define CONFIG_BRIM_ASM
 
 /* a register can belong to several classes. The classes must be
    sorted from more general to more precise (see gv2() code which does
@@ -75,21 +75,21 @@ enum {
 #define MAX_ALIGN     8
 
 /* define if return values need to be extended explicitely
-   at caller side (for interfacing with non-TCC compilers) */
+   at caller side (for interfacing with non-BRIM compilers) */
 #define PROMOTE_RET
 
 /******************************************************/
 #else /* ! TARGET_DEFS_ONLY */
 /******************************************************/
 #define USING_GLOBALS
-#include "tcc.h"
+#include "brim.h"
 
 ST_DATA const char * const target_machine_defs =
     "__i386__\0"
     "__i386\0"
     ;
 
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
 # define USE_EBX 2
 #else
 # define USE_EBX 0 /* define to 1 to have EBX as 4th register */
@@ -105,7 +105,7 @@ ST_DATA const int reg_classes[NB_REGS] = {
 
 static unsigned long func_sub_sp_offset;
 static int func_ret_sub;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
 static addr_t func_bound_offset;
 static unsigned long func_bound_ind;
 ST_DATA int func_bound_add_epilog;
@@ -177,7 +177,7 @@ ST_FUNC void gen_fill_nops(int bytes)
       g(0x90);
 }
 
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
 static void gen_static_call(int v);
 static void get_pc_thunk(int r, int add)
 {
@@ -242,7 +242,7 @@ static void gen_modrm(int opc, int op_r2, int r, Sym *sym, int c)
     int op_reg = REG_VALUE(op_r2) << 3;
 
     if ((r & VT_SYM) && (sym->type.t & VT_TLS)) {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         Sym *s2 = external_global_sym(TOK___tls_index, &int_type);
         r = get_reg(RC_INT);
         gen_modrm(0x8b, r, VT_SYM|VT_CONST, s2, 0); /* mov __tls_index, r */
@@ -256,7 +256,7 @@ static void gen_modrm(int opc, int op_r2, int r, Sym *sym, int c)
         o(opc), oad(0x05 | op_reg, c);
         greloc(cur_text_section, sym, ind - 4, R_386_TLS_LE);
 #endif
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     } else if ((r & (VT_VALMASK|VT_SYM)) == (VT_CONST|VT_SYM)) {
         int is_got = (op_r2 & TREG_MEM) && !(sym->type.t & VT_STATIC);
         int here = ind;
@@ -310,7 +310,7 @@ ST_FUNC void load(int r, SValue *sv)
     ft &= ~VT_QUAL;
     v = fr & VT_VALMASK;
 
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     /* we use indirect access via got */
     if ((fr & (VT_VALMASK|VT_SYM|VT_LVAL)) == (VT_CONST|VT_SYM|VT_LVAL)
         && !(sv->sym->type.t & (VT_STATIC|VT_TLS))) {
@@ -361,14 +361,14 @@ ST_FUNC void load(int r, SValue *sv)
         gen_modrm(opc, r, fr, sv->sym, fc);
     } else {
         if ((fr & VT_SYM) && (sv->sym->type.t & VT_TLS)) {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
             gen_modrm(0x8d, r, fr, sv->sym, fc);
 #else
             oad(0x058b65 | REG_VALUE(r) << 19, 0); /* mov gs:0,r */
             oad(0xC081 | REG_VALUE(r) << 8, fc); /* add tpoffs,r */
             greloc(cur_text_section, sv->sym, ind - 4, R_386_TLS_LE);
 #endif
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
         } else if ((fr & (VT_VALMASK|VT_SYM)) == (VT_CONST|VT_SYM)) {
             if (sv->sym->type.t & VT_STATIC) {
                 get_pc_thunk(r, 0);
@@ -438,7 +438,7 @@ ST_FUNC void store(int r, SValue *v)
     fc = v->c.i;
     fr = v->r & VT_VALMASK;
 
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     /* we need to access the variable via got */
     if ((v->r & (VT_VALMASK|VT_SYM)) == (VT_CONST|VT_SYM)
         && !(v->sym->type.t & (VT_STATIC|VT_TLS))) {
@@ -468,7 +468,7 @@ static void gadd_sp(int val)
     }
 }
 
-#if defined TCC_TARGET_PE || defined CONFIG_TCC_PIC
+#if defined BRIM_TARGET_PE || defined CONFIG_BRIM_PIC
 static void gen_static_call(int v)
 {
     Sym *sym;
@@ -485,7 +485,7 @@ static void gcall_or_jmp(int is_jmp)
     int r;
     if ((vtop->r & (VT_VALMASK|VT_LVAL|VT_SYM)) == (VT_CONST|VT_SYM)) {
         /* constant and relocation case */
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
 	if (!(vtop->sym->type.t & VT_STATIC)) {
 	    get_pc_thunk(TREG_EBX, 1);
             oad(0xe8 + is_jmp, vtop->c.i - 4); /* call/jmp im */
@@ -510,7 +510,7 @@ static const uint8_t fastcallw_regs[2] = { TREG_ECX, TREG_EDX };
    returning via struct pointer. */
 ST_FUNC int gfunc_sret(CType *vt, int variadic, CType *ret, int *ret_align, int *regsize)
 {
-#if defined(TCC_TARGET_PE) || TARGETOS_FreeBSD || TARGETOS_OpenBSD
+#if defined(BRIM_TARGET_PE) || TARGETOS_FreeBSD || TARGETOS_OpenBSD
     int size, align, nregs;
     *ret_align = 1; // Never have to re-align return values for x86
     *regsize = 4;
@@ -542,8 +542,8 @@ ST_FUNC void gfunc_call(int nb_args)
     int size, align, r, args_size, i, func_call;
     Sym *func_sym;
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gbound_args(nb_args);
 #endif
 
@@ -556,7 +556,7 @@ ST_FUNC void gfunc_call(int nb_args)
             /* align to stack align size */
             size = (size + 3) & ~3;
             /* allocate the necessary size on stack */
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
             if (size >= 4096) {
                 save_reg(TREG_EDX);
                 r = get_reg(RC_EAX);
@@ -633,7 +633,7 @@ ST_FUNC void gfunc_call(int nb_args)
             args_size -= 4;
         }
     }
-#if !defined(TCC_TARGET_PE) && !TARGETOS_FreeBSD || TARGETOS_OpenBSD
+#if !defined(BRIM_TARGET_PE) && !TARGETOS_FreeBSD || TARGETOS_OpenBSD
     else if ((vtop->type.ref->type.t & VT_BTYPE) == VT_STRUCT)
         args_size -= 4;
 #endif
@@ -645,7 +645,7 @@ ST_FUNC void gfunc_call(int nb_args)
     vtop--;
 }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 #define FUNC_PROLOG_SIZE (10 + !!USE_EBX)
 #else
 #define FUNC_PROLOG_SIZE (9 + !!USE_EBX)
@@ -686,7 +686,7 @@ ST_FUNC void gfunc_prolog(Sym *func_sym)
     func_sub_sp_offset = ind;
     /* if the function returns a structure, then add an
        implicit pointer parameter */
-#if defined(TCC_TARGET_PE) || TARGETOS_FreeBSD || TARGETOS_OpenBSD
+#if defined(BRIM_TARGET_PE) || TARGETOS_FreeBSD || TARGETOS_OpenBSD
     size = type_size(&func_vt,&align);
     if (((func_vt.t & VT_BTYPE) == VT_STRUCT)
         && (size > 8 || (size & (size - 1)))) {
@@ -726,13 +726,13 @@ ST_FUNC void gfunc_prolog(Sym *func_sym)
     /* pascal type call or fastcall ? */
     if (func_call == FUNC_STDCALL || func_call == FUNC_FASTCALLW || func_call == FUNC_THISCALL)
         func_ret_sub = addr - 8;
-#if !defined(TCC_TARGET_PE) && !TARGETOS_FreeBSD || TARGETOS_OpenBSD
+#if !defined(BRIM_TARGET_PE) && !TARGETOS_FreeBSD || TARGETOS_OpenBSD
     else if (func_vc)
         func_ret_sub = 4;
 #endif
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_prolog();
 #endif
 }
@@ -742,8 +742,8 @@ ST_FUNC void gfunc_epilog(void)
 {
     addr_t v, saved_ind;
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_epilog();
 #endif
 
@@ -764,7 +764,7 @@ ST_FUNC void gfunc_epilog(void)
     }
     saved_ind = ind;
     ind = func_sub_sp_offset - FUNC_PROLOG_SIZE;
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (v >= 4096) {
         oad(0xb8, v); /* mov stacksize, %eax */
         gen_static_call(TOK___chkstk); /* call __chkstk, (does the stackframe too) */
@@ -774,7 +774,7 @@ ST_FUNC void gfunc_epilog(void)
         o(0xe58955);  /* push %ebp, mov %esp, %ebp */
         o(0xec81);  /* sub esp, stacksize */
         gen_le32(v);
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         o(0x90);  /* adjust to FUNC_PROLOG_SIZE */
 #endif
     }
@@ -1165,7 +1165,7 @@ ST_FUNC void gen_cvt_csti(int t)
 ST_FUNC void gen_increment_tcov (SValue *sv)
 {
    int indir, rel, add1, add2;
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
    get_pc_thunk(TREG_EBX, 0);
    indir = 0x8300;
    rel = R_386_PC32;
@@ -1195,7 +1195,7 @@ ST_FUNC void ggoto(void)
 }
 
 /* bound check support functions */
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
 
 /* Need PIC for shared libraries */
 static void gen_bound_call(int v)
@@ -1203,7 +1203,7 @@ static void gen_bound_call(int v)
     Sym *sym;
 
     sym = external_helper_sym(v);
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     get_pc_thunk(TREG_EBX, 1);
     oad(0xe8, -4);
     greloc(cur_text_section, sym, ind - 4, R_386_PLT32);
@@ -1219,7 +1219,7 @@ static void gen_bounds_prolog(void)
     func_bound_offset = lbounds_section->data_offset;
     func_bound_ind = ind;
     func_bound_add_epilog = 0;
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     oad(0xb8, 0); /* call to pc_thunk function */
     oad(0x808d, 0); /* lea lbound section pointer */
     oad(0xb8, 0); /* call to pc_thunk function */
@@ -1252,7 +1252,7 @@ static void gen_bounds_epilog(void)
     if (offset_modified) {
         saved_ind = ind;
         ind = func_bound_ind;
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
 	get_pc_thunk(TREG_EAX, 0);
 	o(0x808d | TREG_EAX * 0x900); /* lea $xx(r), r */
 	greloc(cur_text_section, sym_data, ind, R_386_PC32);
@@ -1267,7 +1267,7 @@ static void gen_bounds_epilog(void)
 
     /* generate bound check local freeing */
     o(0x5250); /* save returned value, if any */
-#if defined CONFIG_TCC_PIC
+#if defined CONFIG_BRIM_PIC
     get_pc_thunk(TREG_EAX, 0);
     o(0x808d | TREG_EAX * 0x900); /* lea $xx(r), r */
     greloc(cur_text_section, sym_data, ind, R_386_PC32);
@@ -1296,10 +1296,10 @@ ST_FUNC void gen_vla_sp_restore(int addr) {
 ST_FUNC void gen_vla_alloc(CType *type, int align) {
     int use_call = 0;
 
-#if defined(CONFIG_TCC_BCHECK)
-    use_call = tcc_state->do_bounds_check;
+#if defined(CONFIG_BRIM_BCHECK)
+    use_call = brim_state->do_bounds_check;
 #endif
-#ifdef TCC_TARGET_PE    /* alloca does more than just adjust %rsp on Windows */
+#ifdef BRIM_TARGET_PE    /* alloca does more than just adjust %rsp on Windows */
     use_call = 1;
 #endif
     if (use_call)

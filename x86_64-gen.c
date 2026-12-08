@@ -1,5 +1,5 @@
 /*
- *  x86-64 code generator for TCC
+ *  x86-64 code generator for BRIM
  *
  *  Copyright (c) 2008 Shinichiro Hamaji
  *
@@ -25,7 +25,7 @@
 /* number of available registers */
 #define NB_REGS         25
 #define NB_ASM_REGS     16
-#define CONFIG_TCC_ASM
+#define CONFIG_BRIM_ASM
 
 /* a register can belong to several classes. The classes must be
    sorted from more general to more precise (see gv2() code which does
@@ -105,17 +105,17 @@ enum {
 #define MAX_ALIGN     16
 
 /* define if return values need to be extended explicitely
-   at caller side (for interfacing with non-TCC compilers) */
+   at caller side (for interfacing with non-BRIM compilers) */
 #define PROMOTE_RET
 
-#define TCC_TARGET_NATIVE_STRUCT_COPY
+#define BRIM_TARGET_NATIVE_STRUCT_COPY
 ST_FUNC void gen_struct_copy(int size);
 
 /******************************************************/
 #else /* ! TARGET_DEFS_ONLY */
 /******************************************************/
 #define USING_GLOBALS
-#include "tcc.h"
+#include "brim.h"
 #include <assert.h>
 
 ST_DATA const char * const target_machine_defs =
@@ -158,13 +158,13 @@ ST_DATA const int reg_classes[NB_REGS] = {
 static unsigned long func_sub_sp_offset;
 static int func_ret_sub;
 
-#if defined(CONFIG_TCC_BCHECK)
+#if defined(CONFIG_BRIM_BCHECK)
 static addr_t func_bound_offset;
 static unsigned long func_bound_ind;
 ST_DATA int func_bound_add_epilog;
 #endif
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 static int func_scratch, func_alloca;
 #endif
 
@@ -280,8 +280,8 @@ ST_FUNC void gen_addrpc32(int r, Sym *sym, int c)
 /* output got address with relocation */
 static void gen_gotpcrel(int r, Sym *sym, int c)
 {
-#ifdef TCC_TARGET_PE
-    tcc_error("internal error: no GOT on PE: %s %x %x | %02x %02x %02x\n",
+#ifdef BRIM_TARGET_PE
+    brim_error("internal error: no GOT on PE: %s %x %x | %02x %02x %02x\n",
         get_tok_str(sym->v, NULL), c, r,
         cur_text_section->data[ind-3],
         cur_text_section->data[ind-2],
@@ -305,7 +305,7 @@ static void gen_modrm_impl(int opcode, int ll, int op_reg_0, int r, Sym *sym, in
     int op_reg = REG_VALUE(op_reg_0) << 3;
 
     if ((r & VT_SYM) && (sym->type.t & VT_TLS)) {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         Sym *s2 = external_global_sym(TOK___tls_index, &int_type);
         r = get_reg(RC_INT);
         gen_modrm_impl(0x8B, 0,  r, VT_SYM|VT_CONST, s2, 0);
@@ -381,9 +381,9 @@ void load(int r, SValue *sv)
     fc = sv->c.i;
 
     if (fc != sv->c.i && (fr & VT_SYM))
-      tcc_error("64 bit addend in load");
+      brim_error("64 bit addend in load");
 
-#ifndef TCC_TARGET_PE
+#ifndef BRIM_TARGET_PE
     /* we use indirect access via got */
     if ((fr & (VT_VALMASK|VT_SYM|VT_LVAL)) == (VT_CONST|VT_SYM|VT_LVAL)
         && !(sv->sym->type.t & (VT_STATIC|VT_TLS))) {
@@ -432,7 +432,7 @@ void load(int r, SValue *sv)
 	/* Like GCC we can load from small enough properly sized
 	   structs and unions as well.
 	   XXX maybe move to generic operand handling, but should
-	   occur only with asm, so tccasm.c might also be a better place */
+	   occur only with asm, so brimasm.c might also be a better place */
 	if ((ft & VT_BTYPE) == VT_STRUCT) {
 	    int align;
 	    switch (type_size(&sv->type, &align)) {
@@ -441,7 +441,7 @@ void load(int r, SValue *sv)
 		case 4: ft = VT_INT; break;
 		case 8: ft = VT_LLONG; break;
 		default:
-		    tcc_error("invalid aggregate type for register load");
+		    brim_error("invalid aggregate type for register load");
 		    break;
 	    }
 	}
@@ -477,7 +477,7 @@ void load(int r, SValue *sv)
     } else {
         if (v == VT_CONST) {
             if (fr & VT_SYM) {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
                 gen_modrm64(0x8d, r, fr, sv->sym, fc);
 #else
                 if (sv->sym->type.t & VT_TLS) {
@@ -583,10 +583,10 @@ void store(int r, SValue *v)
     fr = v->r;
     fc = v->c.i;
     if (fc != v->c.i && (fr & VT_SYM))
-        tcc_error("64 bit addend in store");
+        brim_error("64 bit addend in store");
     bt = v->type.t & VT_BTYPE;
 
-#ifndef TCC_TARGET_PE
+#ifndef BRIM_TARGET_PE
     /* we need to access the variable via got */
     if ((fr & (VT_VALMASK|VT_SYM)) == (VT_CONST|VT_SYM)
         && !(v->sym->type.t & (VT_STATIC|VT_TLS))) {
@@ -639,7 +639,7 @@ static void gcall_or_jmp(int is_jmp)
     }
 }
 
-#if defined(CONFIG_TCC_BCHECK)
+#if defined(CONFIG_BRIM_BCHECK)
 
 static void gen_bounds_call(int v)
 {
@@ -648,7 +648,7 @@ static void gen_bounds_call(int v)
     greloca(cur_text_section, sym, ind-4, R_X86_64_PLT32, -4);
 }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 # define TREG_FASTCALL_1 TREG_RCX
 #else
 # define TREG_FASTCALL_1 TREG_RDI
@@ -710,7 +710,7 @@ static void gen_bounds_epilog(void)
 }
 #endif
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 
 #define REGN 4
 static const uint8_t arg_regs[REGN] = {
@@ -788,8 +788,8 @@ void gfunc_call(int nb_args)
     int size, r, args_size, i, d, bt, struct_size;
     int arg;
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gbound_args(nb_args);
 #endif
 
@@ -858,8 +858,8 @@ void gfunc_call(int nb_args)
             struct_size += size;
         } else {
             if (is_sse_float(vtop->type.t)) {
-		if (tcc_state->nosse)
-		  tcc_error("SSE disabled");
+		if (brim_state->nosse)
+		  brim_error("SSE disabled");
                 if (arg >= REGN) {
                     gv(RC_XMM0);
                     /* movq %xmm0, j*8(%rsp) */
@@ -906,8 +906,8 @@ void gfunc_call(int nb_args)
     if ((vtop->r & VT_SYM) && vtop->sym->v == TOK_alloca) {
         /* need to add the "func_scratch" area after alloca */
         o(0x48); func_alloca = oad(0x05, func_alloca); /* add $NN, %rax */
-#ifdef CONFIG_TCC_BCHECK
-        if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+        if (brim_state->do_bounds_check)
             gen_bounds_call(TOK___bound_alloca_nr); /* new region */
 #endif
     }
@@ -960,8 +960,8 @@ void gfunc_prolog(Sym *func_sym)
             if (reg_param_index < REGN) {
                 /* save arguments passed by register */
                 if ((bt == VT_FLOAT) || (bt == VT_DOUBLE)) {
-		    if (tcc_state->nosse)
-		      tcc_error("SSE disabled");
+		    if (brim_state->nosse)
+		      brim_error("SSE disabled");
                     /* movq */
                     gen_modrm32(0xd60f66, reg_param_index, VT_LOCAL, NULL, addr);
                 } else {
@@ -981,8 +981,8 @@ void gfunc_prolog(Sym *func_sym)
         }
         reg_param_index++;
     }
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_prolog();
 #endif
 }
@@ -996,8 +996,8 @@ void gfunc_epilog(void)
     func_scratch = (func_scratch + 15) & -16;
     loc = (loc & -16) - func_scratch;
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_epilog();
 #endif
 
@@ -1225,10 +1225,10 @@ void gfunc_call(int nb_args)
     int nb_reg_args = 0;
     int nb_sse_args = 0;
     int sse_reg, gen_reg;
-    char *onstack = tcc_malloc((nb_args + 1) * sizeof (char));
+    char *onstack = brim_malloc((nb_args + 1) * sizeof (char));
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gbound_args(nb_args);
 #endif
 
@@ -1260,8 +1260,8 @@ void gfunc_call(int nb_args)
 	}
     }
 
-    if (nb_sse_args && tcc_state->nosse)
-      tcc_error("SSE disabled but floating point arguments passed");
+    if (nb_sse_args && brim_state->nosse)
+      brim_error("SSE disabled but floating point arguments passed");
 
     /* for struct arguments, we need to call memcpy and the function
        call breaks register passing arguments we are preparing.
@@ -1347,7 +1347,7 @@ void gfunc_call(int nb_args)
 	k++;
     }
 
-    tcc_free(onstack);
+    brim_free(onstack);
 
     /* then, we prepare register passing arguments.
        Note that we cannot set RDX and RCX in this loop because gv()
@@ -1491,7 +1491,7 @@ void gfunc_prolog(Sym *func_sym)
         /* save all register passing arguments */
         for (i = 0; i < 8; i++) {
             loc -= 16;
-	    if (!tcc_state->nosse) {
+	    if (!brim_state->nosse) {
                 /* movq */
 		gen_modrm32(0xd60f66, 7 - i, VT_LOCAL, NULL, loc);
 	    }
@@ -1522,8 +1522,8 @@ void gfunc_prolog(Sym *func_sym)
         mode = classify_x86_64_arg(type, NULL, &size, &align, &reg_count);
         switch (mode) {
         case x86_64_mode_sse:
-	    if (tcc_state->nosse)
-	        tcc_error("SSE disabled but floating point arguments used");
+	    if (brim_state->nosse)
+	        brim_error("SSE disabled but floating point arguments used");
             if (sse_param_index + reg_count <= 8) {
                 /* save arguments passed by register */
                 loc -= reg_count * 8;
@@ -1567,8 +1567,8 @@ void gfunc_prolog(Sym *func_sym)
         gfunc_set_param(sym, param_addr, 0);
     }
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_prolog();
 #endif
 }
@@ -1578,8 +1578,8 @@ void gfunc_epilog(void)
 {
     int v, saved_ind;
 
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check)
         gen_bounds_epilog();
 #endif
     o(0xc9); /* leave */
@@ -2200,7 +2200,7 @@ ST_FUNC void gen_vla_sp_restore(int addr) {
     gen_modrm64(0x8b, TREG_RSP, VT_LOCAL, NULL, addr);
 }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 /* Save result of gen_vla_alloc onto the stack */
 ST_FUNC void gen_vla_result(int addr) {
     /* mov %rax,addr(%rbp)*/
@@ -2212,10 +2212,10 @@ ST_FUNC void gen_vla_result(int addr) {
 ST_FUNC void gen_vla_alloc(CType *type, int align) {
     int use_call = 0;
 
-#if defined(CONFIG_TCC_BCHECK)
-    use_call = tcc_state->do_bounds_check;
+#if defined(CONFIG_BRIM_BCHECK)
+    use_call = brim_state->do_bounds_check;
 #endif
-#ifdef TCC_TARGET_PE	/* alloca does more than just adjust %rsp on Windows */
+#ifdef BRIM_TARGET_PE	/* alloca does more than just adjust %rsp on Windows */
     use_call = 1;
 #endif
     if (use_call)
@@ -2244,7 +2244,7 @@ ST_FUNC void gen_vla_alloc(CType *type, int align) {
 ST_FUNC void gen_struct_copy(int size)
 {
     int n = size / PTR_SIZE;
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     o(0x5756); /* push rsi, rdi */
 #endif
     gv2(RC_RDI, RC_RSI);
@@ -2263,7 +2263,7 @@ ST_FUNC void gen_struct_copy(int size)
         o(0xa566);
     if (size & 0x01)
         o(0xa4);
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     o(0x5e5f); /* pop rdi, rsi */
 #endif
     vpop();

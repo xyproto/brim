@@ -11,7 +11,7 @@ main (void)
   char tmp[100];
   int r = 0;
 
-#if defined __TCC_BCHECK__
+#if defined __BRIM_BCHECK__
   printf("BOUNDS ON:\n");
 #else
   printf("BOUNDS OFF:\n");

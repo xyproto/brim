@@ -1,12 +1,12 @@
 /*
- * TCC auto test program
+ * BRIM auto test program
  */
 #include "config.h"
 
 /* identify the configured reference compiler in use */
 #define CC_gcc 1
 #define CC_clang 2
-#define CC_tcc 3
+#define CC_brim 3
 
 /* Unfortunately, gcc version < 3 does not handle that! */
 #define ALL_ISOC99
@@ -46,24 +46,24 @@ typedef __SIZE_TYPE__ uintptr_t;
 
 /* test various include syntaxes */
 
-#define TCCLIB_INC <tcclib.h>
-#define TCCLIB_INC1 <tcclib
-#define TCCLIB_INC2 h>
-#define TCCLIB_INC3 "tcclib.h"
+#define BRIMLIB_INC <brimlib.h>
+#define BRIMLIB_INC1 <brimlib
+#define BRIMLIB_INC2 h>
+#define BRIMLIB_INC3 "brimlib.h"
 
-#include TCCLIB_INC
+#include BRIMLIB_INC
 
-#include TCCLIB_INC1.TCCLIB_INC2
+#include BRIMLIB_INC1.BRIMLIB_INC2
 
-#include TCCLIB_INC1.h>
+#include BRIMLIB_INC1.h>
 
-#include TCCLIB_INC3
+#include BRIMLIB_INC3
 
-#include <tcclib.h>
+#include <brimlib.h>
 
-#include "tcclib.h"
+#include "brimlib.h"
 
-#include "tcctest.h"
+#include "brimtest.h"
 
 /* Test two more ways to include a file named like a pp-number */
 #define INC(name) <tests/name.h>
@@ -357,7 +357,7 @@ int ret(a)
 #endif
 char str_ag1[] = "b";
 char str_ag2[] = { "b" };
-/*char str_bg1[] = ("cccc"); GCC accepts this with pedantic warning, TCC not */
+/*char str_bg1[] = ("cccc"); GCC accepts this with pedantic warning, BRIM not */
 #ifdef CONSTANTINDEXEDSTRLIT
 char str_ag3[] = { "ab"[1], 0 };
 char str_x[2] = { "xy" "z"[2], 0 };
@@ -1000,7 +1000,7 @@ struct aligntest7
 struct aligntest5 altest5[2];
 struct aligntest6 altest6[2];
 int pad1;
-/* altest7 is correctly aligned to 16 bytes also with TCC,
+/* altest7 is correctly aligned to 16 bytes also with BRIM,
    but __alignof__ returns the wrong result (4) because we
    can't store the alignment yet when specified on symbols
    directly (it's stored in the type so we'd need to make
@@ -2910,7 +2910,7 @@ long __pa_symbol(void)
 {
     /* This 64bit constant was handled incorrectly, it was used as addend
        (which can hold 64bit just fine) in connection with a symbol,
-       and TCC generates wrong code for that (displacements are 32bit only).
+       and BRIM generates wrong code for that (displacements are 32bit only).
        This effectively is "+ 0x80000000", and if addresses of globals
        are below 2GB the result should be a number without high 32 bits set.  */
        return ((long)(((unsigned long)(&rel1))) - (0xffffffff80000000UL));
@@ -3220,7 +3220,7 @@ void statement_expr_test(void)
     
     /* Test that symbols aren't freed prematurely.
        With SYM_DEBUG valgrind will show a read from a freed
-       symbol, and tcc will show an (invalid) warning on the initialization
+       symbol, and brim will show an (invalid) warning on the initialization
        of 'ptr' below, if symbols are popped after the stmt expr.  */
     void *v = (void*)39;
     typeof(({
@@ -3522,7 +3522,7 @@ char * get_asm_string (void)
      resolving to a local label.  That check is overly zealous as the code
      within the asm makes sure to use it only in PIC-possible contexts,
      but all GCC versions behave like so.  We arrange for PIC to be disabled
-     for compiling tcctest.c in the Makefile.
+     for compiling brimtest.c in the Makefile.
 
      Additionally the usage of 'c' in "%c0" in the template is actually wrong,
      as that would expect an operand that is a condition code.  The operand
@@ -3626,8 +3626,8 @@ void test_high_clobbers(void)
     test_high_clobbers_really();
     asm volatile("mov %%r12,%0" :: "m" (x2)); /* new r12 */
     asm volatile("mov %0,%%r12" :: "m" (x1)); /* restore r12 */
-    /* should be 0 but tcc doesn't save r12 automatically, which has
-       bad effects when gcc helds TCCState *s in r12 in tcc.c:main */
+    /* should be 0 but brim doesn't save r12 automatically, which has
+       bad effects when gcc helds BRIMState *s in r12 in brim.c:main */
     //printf("r12-clobber-diff: %lx\n", x2 - x1);
 #endif
 }
@@ -4286,7 +4286,7 @@ void builtin_frame_address_test(void)
     char *fp0 = __builtin_frame_address(0);
 
     printf("str: %s\n", str);
-#ifndef __riscv // gcc dumps core. tcc, clang work
+#ifndef __riscv // gcc dumps core. brim, clang work
     bfa1(str-fp0);
 #endif
 #endif
@@ -4410,14 +4410,14 @@ void func_arg_test(void)
 /* # define ACCEPT_LF_IN_STRINGS */
 #endif
 
-#define	tcc_test()
+#define	brim_test()
 
 /* keep this as the last test because GCC messes up line-numbers
    with the ^L^K^M characters below */
 void whitespace_test(void)
 {
     char *str;
-    int tcc_test = 1;
+    int brim_test = 1;
 
 #if 1
     pri\
@@ -4468,7 +4468,7 @@ n 456\"\n");
 
     printf ("%d\n",
 #if 1
-	    tcc_test
+	    brim_test
 #endif
             );
 

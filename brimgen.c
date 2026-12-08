@@ -1,5 +1,5 @@
 /*
- *  TCC - Tiny C Compiler
+ *  BRIM - Tiny C Compiler
  *
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
@@ -19,7 +19,7 @@
  */
 
 #define USING_GLOBALS
-#include "tcc.h"
+#include "brim.h"
 
 /********************************************************/
 /* global variables */
@@ -153,8 +153,8 @@ static inline int64_t expr_const64(void);
 static void vpush64(int ty, unsigned long long v);
 static void vpush(CType *type);
 static int gvtst(int inv, int t);
-static void gen_inline_functions(TCCState *s);
-static void free_inline_functions(TCCState *s);
+static void gen_inline_functions(BRIMState *s);
+static void free_inline_functions(BRIMState *s);
 static void skip_or_save_block(TokenString **str);
 static void gv_dup(void);
 static int get_temp_local_var(int size,int align,int *r2);
@@ -180,7 +180,7 @@ static int gind()
   int t = ind;
   CODE_ON();
   if (debug_modes)
-    tcc_tcov_block_begin(tcc_state);
+    brim_tcov_block_begin(brim_state);
   return t;
 }
 
@@ -236,10 +236,10 @@ static int R_RET(int t)
 {
     if (!is_float(t))
         return REG_IRET;
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
     if ((t & VT_BTYPE) == VT_LDOUBLE)
         return TREG_ST0;
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
     if ((t & VT_BTYPE) == VT_LDOUBLE)
         return REG_IRET;
 #endif
@@ -253,12 +253,12 @@ static int R2_RET(int t)
 #if PTR_SIZE == 4
     if (t == VT_LLONG)
         return REG_IRE2;
-#elif defined TCC_TARGET_X86_64
+#elif defined BRIM_TARGET_X86_64
     if (t == VT_QLONG)
         return REG_IRE2;
     if (t == VT_QFLOAT)
         return REG_FRE2;
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
     if (t == VT_LDOUBLE)
         return REG_IRE2;
 #endif
@@ -285,12 +285,12 @@ static int RC_TYPE(int t)
 {
     if (!is_float(t))
         return RC_INT;
-#ifdef TCC_TARGET_X86_64
+#ifdef BRIM_TARGET_X86_64
     if ((t & VT_BTYPE) == VT_LDOUBLE)
         return RC_ST0;
     if ((t & VT_BTYPE) == VT_QFLOAT)
         return RC_FRET;
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
     if ((t & VT_BTYPE) == VT_LDOUBLE)
         return RC_INT;
 #endif
@@ -334,7 +334,7 @@ ST_FUNC void test_lvalue(void)
 ST_FUNC void check_vstack(void)
 {
     if (vtop != vstack - 1)
-        tcc_error("internal compiler error: vstack leak (%d)",
+        brim_error("internal compiler error: vstack leak (%d)",
                   (int)(vtop - vstack + 1));
 }
 
@@ -374,8 +374,8 @@ static void ptype(const char *msg, CType *type, int v)
 #endif
 
 /* ------------------------------------------------------------------------- */
-/* initialize vstack and types.  This must be done also for tcc -E */
-ST_FUNC void tccgen_init(TCCState *s1)
+/* initialize vstack and types.  This must be done also for brim -E */
+ST_FUNC void brimgen_init(BRIMState *s1)
 {
     vtop = vstack - 1;
     memset(vtop, 0, sizeof *vtop);
@@ -399,7 +399,7 @@ ST_FUNC void tccgen_init(TCCState *s1)
     cstr_new(&initstr);
 }
 
-ST_FUNC int tccgen_compile(TCCState *s1)
+ST_FUNC int brimgen_compile(BRIMState *s1)
 {
     funcname = "";
     func_ind = -1;
@@ -408,9 +408,9 @@ ST_FUNC int tccgen_compile(TCCState *s1)
     debug_modes = (s1->do_debug ? 1 : 0) | s1->test_coverage << 1;
     global_expr = 0;
 
-    tcc_debug_start(s1);
-    tcc_tcov_start (s1);
-#ifdef TCC_TARGET_ARM
+    brim_debug_start(s1);
+    brim_tcov_start (s1);
+#ifdef BRIM_TARGET_ARM
     arm_init(s1);
 #endif
 #ifdef INC_DEBUG
@@ -422,17 +422,17 @@ ST_FUNC int tccgen_compile(TCCState *s1)
     gen_inline_functions(s1);
     check_vstack();
     /* end of translation unit info */
-#if TCC_EH_FRAME
-    tcc_eh_frame_end(s1);
+#if BRIM_EH_FRAME
+    brim_eh_frame_end(s1);
 #endif
-    tcc_debug_end(s1);
-    tcc_tcov_end(s1);
+    brim_debug_end(s1);
+    brim_tcov_end(s1);
     return 0;
 }
 
-ST_FUNC void tccgen_finish(TCCState *s1)
+ST_FUNC void brimgen_finish(BRIMState *s1)
 {
-    tcc_debug_end(s1); /* just in case of errors: free memory */
+    brim_debug_end(s1); /* just in case of errors: free memory */
     free_inline_functions(s1);
     sym_pop(&global_stack, NULL, 0);
     sym_pop(&local_stack, NULL, 0);
@@ -488,7 +488,7 @@ ST_FUNC void update_storage(Sym *sym)
         esym->st_info = ELFW(ST_INFO)(sym_bind, ELFW(ST_TYPE)(esym->st_info));
     }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (sym->a.dllimport)
         esym->st_other |= ST_PE_IMPORT;
     if (sym->a.dllexport)
@@ -539,7 +539,7 @@ ST_FUNC void put_extern_sym2(Sym *sym, int sh_num,
             sym_bind = STB_GLOBAL;
         other = 0;
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         if (sym_type == STT_FUNC && sym->type.ref) {
             Sym *ref = sym->type.ref;
             if (ref->a.nodecorate) {
@@ -559,7 +559,7 @@ ST_FUNC void put_extern_sym2(Sym *sym, int sh_num,
             can_add_underscore = 0;
         }
 
-        if (tcc_state->leading_underscore && can_add_underscore) {
+        if (brim_state->leading_underscore && can_add_underscore) {
             buf1[0] = '_';
             pstrcpy(buf1 + 1, sizeof(buf1) - 1, name);
             name = buf1;
@@ -569,7 +569,7 @@ ST_FUNC void put_extern_sym2(Sym *sym, int sh_num,
         sym->c = put_elf_sym(symtab_section, value, size, info, other, sh_num, name);
 
         if (debug_modes)
-            tcc_debug_extern_sym(tcc_state, sym, sh_num, sym_bind, sym_type);
+            brim_debug_extern_sym(brim_state, sym, sh_num, sym_bind, sym_type);
 
     } else {
         esym = elfsym(sym);
@@ -602,7 +602,7 @@ ST_FUNC void greloca(Section *s, Sym *sym, unsigned long offset, int type,
             if (sym->sym_scope
                 && (sym->type.t & (VT_STATIC|VT_EXTERN)) == (VT_STATIC|VT_EXTERN)) {
                 /* when a local function declaraion redeclares a global static one
-                   then tccelf would not resolve them to the same symbol. */
+                   then brimelf would not resolve them to the same symbol. */
                 Sym *s = sym;
                 while (s->prev_tok)
                     s = s->prev_tok;
@@ -630,7 +630,7 @@ static Sym *__sym_malloc(void)
     Sym *sym_pool, *sym, *last_sym;
     int i;
 
-    sym_pool = tcc_malloc(SYM_POOL_NB * sizeof(Sym));
+    sym_pool = brim_malloc(SYM_POOL_NB * sizeof(Sym));
     dynarray_add(&sym_pools, &nb_sym_pools, sym_pool);
 
     last_sym = sym_free_first;
@@ -654,7 +654,7 @@ static inline Sym *sym_malloc(void)
     sym_free_first = sym->next;
     return sym;
 #else
-    sym = tcc_malloc(sizeof(Sym));
+    sym = brim_malloc(sizeof(Sym));
     return sym;
 #endif
 }
@@ -665,7 +665,7 @@ ST_INLN void sym_free(Sym *sym)
     sym->next = sym_free_first;
     sym_free_first = sym;
 #else
-    tcc_free(sym);
+    brim_free(sym);
 #endif
 }
 
@@ -756,7 +756,7 @@ ST_FUNC Sym *sym_push(int v, CType *type, int r, int c)
         /* record symbol in token array */
         sym_link(s, 1);
         if (s->prev_tok && sym_scope_ex(s->prev_tok) == local_scope)
-            tcc_error("redeclaration of '%s'", get_tok_str(s->v, NULL));
+            brim_error("redeclaration of '%s'", get_tok_str(s->v, NULL));
     }
     return s;
 }
@@ -836,9 +836,9 @@ ST_FUNC void label_pop(Sym **ptop, Sym *slast, int keep)
     for(s = *ptop; s != slast; s = s1) {
         s1 = s->prev;
         if (s->r == LABEL_DECLARED) {
-            tcc_warning_c(warn_all)("label '%s' declared but not used", get_tok_str(s->v, NULL));
+            brim_warning_c(warn_all)("label '%s' declared but not used", get_tok_str(s->v, NULL));
         } else if (s->r == LABEL_FORWARD) {
-                tcc_error("label '%s' used but not defined",
+                brim_error("label '%s' used but not defined",
                       get_tok_str(s->v, NULL));
         } else {
             if (s->c) {
@@ -887,7 +887,7 @@ static void vcheck_cmp(void)
 static void vsetc(CType *type, int r, CValue *vc)
 {
     if (vtop >= vstack + (VSTACK_SIZE - 1))
-        tcc_error("memory full (vstack)");
+        brim_error("memory full (vstack)");
     vcheck_cmp();
     vtop++;
     vtop->type = *type;
@@ -912,7 +912,7 @@ ST_FUNC void vpop(void)
 {
     int v;
     v = vtop->r & VT_VALMASK;
-#if defined(TCC_TARGET_I386) || defined(TCC_TARGET_X86_64)
+#if defined(BRIM_TARGET_I386) || defined(BRIM_TARGET_X86_64)
     /* for x86, we need to pop the FP stack */
     if (v == TREG_ST0) {
         o(0xd8dd); /* fstp %st(0) */
@@ -979,7 +979,7 @@ static void vseti(int r, int v)
 ST_FUNC void vpushv(SValue *v)
 {
     if (vtop >= vstack + (VSTACK_SIZE - 1))
-        tcc_error("memory full (vstack)");
+        brim_error("memory full (vstack)");
     vtop++;
     *vtop = *v;
 }
@@ -1231,7 +1231,7 @@ static void patch_type(Sym *sym, CType *type)
 {
     if (!(type->t & VT_EXTERN) || IS_ENUM_VAL(sym->type.t)) {
         if (!(sym->type.t & VT_EXTERN))
-            tcc_error("redefinition of '%s'", get_tok_str(sym->v, NULL));
+            brim_error("redefinition of '%s'", get_tok_str(sym->v, NULL));
         sym->type.t &= ~VT_EXTERN;
     }
 
@@ -1244,7 +1244,7 @@ static void patch_type(Sym *sym, CType *type)
     }
 
     if (!is_compatible_types(&sym->type, type)) {
-        tcc_error("incompatible types for redefinition of '%s'",
+        brim_error("incompatible types for redefinition of '%s'",
                   get_tok_str(sym->v, NULL));
 
     } else if ((sym->type.t & VT_BTYPE) == VT_FUNC) {
@@ -1258,7 +1258,7 @@ static void patch_type(Sym *sym, CType *type)
                implement gnu-inline mode again it silences a warning for
                mingw caused by our workarounds.  */
             && !((type->t | sym->type.t) & VT_INLINE))
-            tcc_warning("static storage ignored for redefinition of '%s'",
+            brim_warning("static storage ignored for redefinition of '%s'",
                 get_tok_str(sym->v, NULL));
 
         /* set 'inline' if both agree or if one has static */
@@ -1288,7 +1288,7 @@ static void patch_type(Sym *sym, CType *type)
             sym->type.ref->c = type->ref->c;
         }
         if ((type->t ^ sym->type.t) & VT_STATIC)
-            tcc_warning("storage mismatch for redefinition of '%s'",
+            brim_warning("storage mismatch for redefinition of '%s'",
                 get_tok_str(sym->v, NULL));
     }
 }
@@ -1299,9 +1299,9 @@ static void patch_storage(Sym *sym, AttributeDef *ad, CType *type)
     if (type)
         patch_type(sym, type);
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     if (sym->a.dllimport != ad->a.dllimport)
-        tcc_error("incompatible dll linkage for redefinition of '%s'",
+        brim_error("incompatible dll linkage for redefinition of '%s'",
             get_tok_str(sym->v, NULL));
 #endif
     merge_symattr(&sym->a, &ad->a);
@@ -1431,7 +1431,7 @@ ST_FUNC void save_reg_upstack(int r, int n)
                 sv.c.i = l;
 		sv.sym = NULL;
                 store(p->r & VT_VALMASK, &sv);
-#if defined(TCC_TARGET_I386) || defined(TCC_TARGET_X86_64)
+#if defined(BRIM_TARGET_I386) || defined(BRIM_TARGET_X86_64)
                 /* x86 specific: need to pop fp register ST0 if saved */
                 if (r == TREG_ST0) {
                     o(0xd8dd); /* fstp %st(0) */
@@ -1460,7 +1460,7 @@ ST_FUNC void save_reg_upstack(int r, int n)
     }
 }
 
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
 /* find a register of class 'rc2' with at most one reference on stack.
  * If none, call get_reg(rc) */
 ST_FUNC int get_reg_ex(int rc, int rc2)
@@ -1592,7 +1592,7 @@ ST_FUNC void gaddrof(void)
         vtop->r = (vtop->r & ~VT_VALMASK) | VT_LOCAL | VT_LVAL;
 }
 
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
 /* generate a bounded pointer addition */
 static void gen_bounded_ptr_add(void)
 {
@@ -1690,7 +1690,7 @@ ST_FUNC void gbound_args(int nb_args)
         v = sv->sym->v;
         if (v == TOK_setjmp
           || v == TOK__setjmp
-#ifndef TCC_TARGET_PE
+#ifndef BRIM_TARGET_PE
           || v == TOK_sigsetjmp
           || v == TOK___sigsetjmp
 #endif
@@ -1732,13 +1732,13 @@ static void add_local_bounds(Sym *s, Sym *e)
 
 /* add debug info for locals or function parameters, optionally
    register bounds */
-static void tcc_debug_end_scope(Sym *b, int bounds)
+static void brim_debug_end_scope(Sym *b, int bounds)
 {
-#ifdef CONFIG_TCC_BCHECK
-    if (tcc_state->do_bounds_check && bounds)
+#ifdef CONFIG_BRIM_BCHECK
+    if (brim_state->do_bounds_check && bounds)
         add_local_bounds(local_stack, b);
 #endif
-    tcc_add_debug_info (tcc_state, local_stack, b);
+    brim_add_debug_info (brim_state, local_stack, b);
 }
 
 /* increment an lvalue pointer */
@@ -1899,7 +1899,7 @@ ST_FUNC int gv(int rc)
 	    init_putv(&p, &vtop->type, offset);
 	    vtop->r |= VT_LVAL;
         }
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (vtop->r & VT_MUSTBOUND) 
             gbound();
 #endif
@@ -1908,7 +1908,7 @@ ST_FUNC int gv(int rc)
         if (bt == VT_VOID || bt == VT_STRUCT) /* should not happen */
             return vtop->r;
 
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
         /* XXX mega hack */
         if (bt == VT_LDOUBLE && rc == RC_FLOAT)
           rc = RC_INT;
@@ -1987,7 +1987,7 @@ ST_FUNC int gv(int rc)
             }
         }
         vtop->r = r;
-#ifdef TCC_TARGET_C67
+#ifdef BRIM_TARGET_C67
         /* uses register pairs for doubles */
         if (bt == VT_DOUBLE)
             vtop->r2 = r+1;
@@ -2121,7 +2121,7 @@ static void gen_opl(int op)
     case TOK_UMOD:
         func = TOK___umoddi3;
     gen_mod_func:
-#ifdef TCC_ARM_EABI
+#ifdef BRIM_ARM_EABI
         reg_iret = TREG_R2;
         reg_lret = TREG_R3;
 #endif
@@ -2323,7 +2323,7 @@ static void gen_opl(int op)
         else if (op1 == TOK_GE)
             op1 = TOK_UGE;
         gen_op(op1);
-#if 0//def TCC_TARGET_I386
+#if 0//def BRIM_TARGET_I386
         if (op == TOK_NE) { gsym(b); break; }
         if (op == TOK_EQ) { gsym(a); break; }
 #endif
@@ -2389,7 +2389,7 @@ static void gen_opic(int op)
             /* if division by zero, generate explicit division */
             if (l2 == 0) {
                 if (CONST_WANTED && !NOEVAL_WANTED)
-                    tcc_error("division by zero in constant");
+                    brim_error("division by zero in constant");
                 goto general_case;
             }
             switch(op) {
@@ -2505,9 +2505,9 @@ static void gen_opic(int op)
     }
 }
 
-#if defined TCC_TARGET_X86_64 || defined TCC_TARGET_I386 || defined TCC_TARGET_ARM64
+#if defined BRIM_TARGET_X86_64 || defined BRIM_TARGET_I386 || defined BRIM_TARGET_ARM64
 # define gen_negf gen_opf
-#elif defined TCC_TARGET_ARM
+#elif defined BRIM_TARGET_ARM
 void gen_negf(int op)
 {
     /* arm will detect 0-x and replace by vneg */
@@ -2520,12 +2520,12 @@ void gen_negf(int op)
     /* In IEEE negate(x) isn't subtract(0,x).  Without NaNs it's
        subtract(-0, x), but with them it's really a sign flip
        operation.  We implement this with bit manipulation and have
-       to do some type reinterpretation for this, which TCC can do
+       to do some type reinterpretation for this, which BRIM can do
        only via memory.  */
     int align, size, bt;
     size = type_size(&vtop->type, &align);
     bt = vtop->type.t & VT_BTYPE;
-#if defined TCC_TARGET_X86_64 || defined TCC_TARGET_I386
+#if defined BRIM_TARGET_X86_64 || defined BRIM_TARGET_I386
     /* sizeof long double is 12 or 16 here, but it's really the 80bit
        extended float format.  */
     if (bt == VT_LDOUBLE)
@@ -2796,7 +2796,7 @@ static void type_incompatibility_error(CType* st, CType* dt, const char* fmt)
     char buf1[256], buf2[256];
     type_to_str(buf1, sizeof(buf1), st, NULL);
     type_to_str(buf2, sizeof(buf2), dt, NULL);
-    tcc_error(fmt, buf1, buf2);
+    brim_error(fmt, buf1, buf2);
 }
 
 static void type_incompatibility_warning(CType* st, CType* dt, const char* fmt)
@@ -2804,7 +2804,7 @@ static void type_incompatibility_warning(CType* st, CType* dt, const char* fmt)
     char buf1[256], buf2[256];
     type_to_str(buf1, sizeof(buf1), st, NULL);
     type_to_str(buf2, sizeof(buf2), dt, NULL);
-    tcc_warning(fmt, buf1, buf2);
+    brim_warning(fmt, buf1, buf2);
 }
 
 static int pointed_size(CType *type)
@@ -2969,7 +2969,7 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op)
 
     if (bt1 == VT_VOID || bt2 == VT_VOID) {
         if (op != '?')
-            tcc_error("operation on void value");
+            brim_error("operation on void value");
         /* NOTE: as an extension, we accept void on only one side */
         type.t = VT_VOID;
     } else if (bt1 == VT_PTR || bt2 == VT_PTR) {
@@ -2986,7 +2986,7 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op)
                with a warning */
             if ((op == '?' || op == CMP_OP)
                 && (is_integer_btype(bt1) || is_integer_btype(bt2)))
-              tcc_warning("pointer/integer mismatch in %s",
+              brim_warning("pointer/integer mismatch in %s",
                           op == '?' ? "conditional expression" : "comparison");
             else if (op != '-' || !is_integer_btype(bt2))
               ret = 0;
@@ -3098,7 +3098,7 @@ redo:
 	goto redo;
     } else if (!combine_types(&combtype, vtop - 1, vtop, op_class)) {
 op_err:
-        tcc_error("invalid operand types for binary operation");
+        brim_error("invalid operand types for binary operation");
     } else if (bt1 == VT_PTR || bt2 == VT_PTR) {
         /* at least one operand is a pointer */
         /* relational op: must be both pointers */
@@ -3135,8 +3135,8 @@ op_err:
             vpush_type_size(pointed_type(&vtop[-1].type), &align);
             vtop->type.t &= ~VT_UNSIGNED;
             gen_op('*');
-#ifdef CONFIG_TCC_BCHECK
-            if (tcc_state->do_bounds_check && !CONST_WANTED) {
+#ifdef CONFIG_BRIM_BCHECK
+            if (brim_state->do_bounds_check && !CONST_WANTED) {
                 /* if bounded pointers, we generate a special code to
                    test bounds */
                 if (op == '-') {
@@ -3205,7 +3205,7 @@ op_err:
         gv(RC_TYPE(vtop->type.t));
 }
 
-#if defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64 || defined TCC_TARGET_ARM
+#if defined BRIM_TARGET_ARM64 || defined BRIM_TARGET_RISCV64 || defined BRIM_TARGET_ARM
 #define gen_cvt_itof1 gen_cvt_itof
 #else
 /* generic itof for unsigned long long case */
@@ -3232,7 +3232,7 @@ static void gen_cvt_itof1(int t)
 }
 #endif
 
-#if defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64
+#if defined BRIM_TARGET_ARM64 || defined BRIM_TARGET_RISCV64
 #define gen_cvt_ftoi1 gen_cvt_ftoi
 #else
 /* generic ftoi for unsigned long long case */
@@ -3294,7 +3294,7 @@ static void gen_cast(CType *type)
         gv(RC_INT);
 
     if (IS_ENUM(type->t) && type->ref->c < 0)
-        tcc_error("cast to incomplete type");
+        brim_error("cast to incomplete type");
 
     dbt = type->t & (VT_BTYPE | VT_UNSIGNED);
     sbt = vtop->type.t & (VT_BTYPE | VT_UNSIGNED);
@@ -3379,7 +3379,7 @@ error:
         } else if (dbt == VT_BOOL
             && (vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM))
                 == (VT_CONST | VT_SYM)) {
-            /* addresses are considered non-zero (see tcctest.c:sinit23) */
+            /* addresses are considered non-zero (see brimtest.c:sinit23) */
             vtop->r = VT_CONST;
             vtop->c.i = 1;
             goto done;
@@ -3425,7 +3425,7 @@ error:
         if (ds == ss && ds >= 4)
             goto done;
         if (dbt_bt == VT_PTR || sbt_bt == VT_PTR) {
-            tcc_warning("cast between pointer and integer of different size");
+            brim_warning("cast between pointer and integer of different size");
             if (sbt_bt == VT_PTR) {
                 /* put integer type to allow logical operations below */
                 vtop->type.t = (PTR_SIZE == 8 ? VT_LLONG : VT_INT);
@@ -3473,7 +3473,7 @@ error:
         if (ds == 8) {
             /* need to convert from 32bit to 64bit */
             if (sbt & VT_UNSIGNED) {
-#if defined(TCC_TARGET_RISCV64)
+#if defined(BRIM_TARGET_RISCV64)
                 /* RISC-V keeps 32bit vals in registers sign-extended.
                    So here we need a zero-extension.  */
                 trunc = 32;
@@ -3489,7 +3489,7 @@ error:
             /* RISC-V keeps 32bit vals in registers sign-extended.
                So here we need a sign-extension for signed types and
                zero-extension. for unsigned types. */
-#if !defined(TCC_TARGET_RISCV64)
+#if !defined(BRIM_TARGET_RISCV64)
             trunc = 32; /* zero upper 32 bits for non RISC-V targets */
 #endif
         } else {
@@ -3499,7 +3499,7 @@ error:
 
         if (ds >= ss)
             goto done;
-#if defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64 || defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64
+#if defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64 || defined BRIM_TARGET_ARM64 || defined BRIM_TARGET_RISCV64
     if (ss == 4) {
         gen_cvt_csti(dbt);
         goto done;
@@ -3551,8 +3551,8 @@ ST_FUNC int type_size(CType *type, int *a)
         *a = LDOUBLE_ALIGN;
         return LDOUBLE_SIZE;
     } else if (bt == VT_DOUBLE || bt == VT_LLONG) {
-#if (defined TCC_TARGET_I386 && !defined TCC_TARGET_PE) \
- || (defined TCC_TARGET_ARM && !defined TCC_ARM_EABI)
+#if (defined BRIM_TARGET_I386 && !defined BRIM_TARGET_PE) \
+ || (defined BRIM_TARGET_ARM && !defined BRIM_ARM_EABI)
         *a = 4;
 #else
         *a = 8;
@@ -3584,7 +3584,7 @@ static void vpush_type_size(CType *type, int *a)
     } else {
         int size = type_size(type, a);
         if (size < 0)
-            tcc_error("unknown type size");
+            brim_error("unknown type size");
         vpushs(size);
     }
 }
@@ -3670,12 +3670,12 @@ static void verify_assign_cast(CType *dt)
     if ((dt->t & VT_CONSTANT)
         || (dbt == VT_STRUCT && has_const_member(dt))
         )
-        tcc_warning("assignment of read-only location");
+        brim_warning("assignment of read-only location");
 
     switch(dbt) {
     case VT_VOID:
         if (sbt != dbt)
-            tcc_error("assignment to void expression");
+            brim_error("assignment to void expression");
         break;
     case VT_PTR:
         /* special cases for pointers */
@@ -3684,7 +3684,7 @@ static void verify_assign_cast(CType *dt)
             break;
         /* accept implicit pointer to integer cast with warning */
         if (is_integer_btype(sbt)) {
-            tcc_warning("assignment makes pointer from integer without a cast");
+            brim_warning("assignment makes pointer from integer without a cast");
             break;
         }
         type1 = pointed_type(dt);
@@ -3718,19 +3718,19 @@ static void verify_assign_cast(CType *dt)
 		   base types, though, in particular for unsigned enums
 		   and signed int targets.  */
             } else {
-                tcc_warning("assignment from incompatible pointer type");
+                brim_warning("assignment from incompatible pointer type");
                 break;
             }
         }
         if (qualwarn)
-            tcc_warning_c(warn_discarded_qualifiers)("assignment discards qualifiers from pointer target type");
+            brim_warning_c(warn_discarded_qualifiers)("assignment discards qualifiers from pointer target type");
         break;
     case VT_BYTE:
     case VT_SHORT:
     case VT_INT:
     case VT_LLONG:
         if (sbt == VT_PTR || sbt == VT_FUNC) {
-            tcc_warning("assignment makes integer from pointer without a cast");
+            brim_warning("assignment makes integer from pointer without a cast");
         } else if (sbt == VT_STRUCT) {
             goto case_VT_STRUCT;
         }
@@ -3775,7 +3775,7 @@ ST_FUNC void vstore(void)
         size = type_size(&vtop->type, &align);
         /* destination, keep on stack() as result */
         vpushv(vtop - 1);
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (vtop->r & VT_MUSTBOUND)
             gbound(); /* check would be wrong after gaddrof() */
 #endif
@@ -3783,17 +3783,17 @@ ST_FUNC void vstore(void)
         gaddrof();
         /* source */
         vswap();
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (vtop->r & VT_MUSTBOUND)
             gbound();
 #endif
         vtop->type.t = VT_PTR;
         gaddrof();
 
-#ifdef TCC_TARGET_NATIVE_STRUCT_COPY
+#ifdef BRIM_TARGET_NATIVE_STRUCT_COPY
         if (1
-#ifdef CONFIG_TCC_BCHECK
-            && !tcc_state->do_bounds_check
+#ifdef CONFIG_BRIM_BCHECK
+            && !brim_state->do_bounds_check
 #endif
             ) {
             gen_struct_copy(size);
@@ -3803,7 +3803,7 @@ ST_FUNC void vstore(void)
             /* type size */
             vpushi(size);
             /* Use memmove, rather than memcpy, as dest and src may be same: */
-#ifdef TCC_ARM_EABI
+#ifdef BRIM_ARM_EABI
             if(!(align & 7))
                 vpush_helper_func(TOK_memmove8);
             else if(!(align & 3))
@@ -3883,7 +3883,7 @@ ST_FUNC void vstore(void)
                 gen_cast(&vtop[-1].type);
             }
 
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
             /* bound check case */
             if (vtop[-1].r & VT_MUSTBOUND) {
                 vswap();
@@ -3895,7 +3895,7 @@ ST_FUNC void vstore(void)
 
             if (delayed_cast) {
                 vtop->r |= BFVAL(VT_MUSTCAST, (sbt == VT_LLONG) + 1);
-                //tcc_warning("deley cast %x -> %x", sbt, dbt);
+                //brim_warning("deley cast %x -> %x", sbt, dbt);
                 vtop->type.t = ft & VT_TYPE;
             }
 
@@ -4013,11 +4013,11 @@ redo:
 	    skip('(');
 	    s = sym_find(tok);
 	    if (!s) {
-	        tcc_warning_c(warn_implicit_function_declaration)(
+	        brim_warning_c(warn_implicit_function_declaration)(
                     "implicit declaration of function '%s'", get_tok_str(tok, &tokc));
 	        s = external_global_sym(tok, &func_old_type);
             } else if ((s->type.t & VT_BTYPE) != VT_FUNC)
-                tcc_error("'%s' is not declared as function", get_tok_str(tok, &tokc));
+                brim_error("'%s' is not declared as function", get_tok_str(tok, &tokc));
 	    ad->cleanup_func = s;
 	    next();
             skip(')');
@@ -4039,9 +4039,9 @@ redo:
         case TOK_SECTION2:
             skip('(');
 	    astr = parse_mult_str("section name")->data;
-            n = tcc_state->nb_sections;
-            ad->section = find_section(tcc_state, astr);
-            ad->new_section = n < tcc_state->nb_sections;
+            n = brim_state->nb_sections;
+            ad->section = find_section(brim_state, astr);
+            ad->new_section = n < brim_state->nb_sections;
             skip(')');
             break;
         case TOK_ALIAS1:
@@ -4074,14 +4074,14 @@ redo:
                 next();
                 n = expr_const();
                 if (n <= 0 || (n & (n - 1)) != 0) 
-                    tcc_error("alignment must be a positive power of two");
+                    brim_error("alignment must be a positive power of two");
                 skip(')');
             } else {
                 n = MAX_ALIGN;
             }
             ad->a.aligned = exact_log2p1(n);
 	    if (n != 1 << (ad->a.aligned - 1))
-	      tcc_error("alignment of %d is larger than implemented", n);
+	      brim_error("alignment of %d is larger than implemented", n);
             break;
         case TOK_PACKED1:
         case TOK_PACKED2:
@@ -4099,7 +4099,7 @@ redo:
         case TOK_USED2:
         case TOK_UNUSED1:
         case TOK_UNUSED2:
-            /* currently, no need to handle it because tcc does not
+            /* currently, no need to handle it because brim does not
                track used/unused objects */
             break;
         case TOK_CONST1:
@@ -4130,7 +4130,7 @@ redo:
         case TOK_STDCALL3:
             ad->f.func_call = FUNC_STDCALL;
             break;
-#ifdef TCC_TARGET_I386
+#ifdef BRIM_TARGET_I386
         case TOK_REGPARM1:
         case TOK_REGPARM2:
             skip('(');
@@ -4171,7 +4171,7 @@ redo:
                     ad->attr_mode = VT_INT + 1;
                     break;
                 default:
-                    tcc_warning("__mode__(%s) not supported\n", get_tok_str(tok, NULL));
+                    brim_warning("__mode__(%s) not supported\n", get_tok_str(tok, NULL));
                     break;
             }
             next();
@@ -4187,7 +4187,7 @@ redo:
             ad->a.dllimport = 1;
             break;
         default:
-            tcc_warning_c(warn_unsupported)("'%s' attribute ignored", get_tok_str(t, NULL));
+            brim_warning_c(warn_unsupported)("'%s' attribute ignored", get_tok_str(t, NULL));
             /* skip parameters */
 skip_param:
             if (tok == '(') {
@@ -4221,7 +4221,7 @@ static Sym * find_field (CType *type, int v, int *cumofs)
         if (v < TOK_UIDENT)
             expect("field name");
         if (s->c < 0)
-            tcc_error("dereferencing incomplete type '%s'",
+            brim_error("dereferencing incomplete type '%s'",
                 get_tok_str(s->v & ~SYM_STRUCT, 0));
     }
     while ((s = s->next) != NULL) {
@@ -4240,7 +4240,7 @@ static Sym * find_field (CType *type, int v, int *cumofs)
         }
     }
     if (!(v & SYM_FIELD))
-        tcc_error("field not found: %s", get_tok_str(v, NULL));
+        brim_error("field not found: %s", get_tok_str(v, NULL));
     return s;
 }
 
@@ -4253,7 +4253,7 @@ static void check_fields (CType *type, int check)
         if (v < SYM_FIRST_ANOM) {
             TokenSym *ts = table_ident[v - TOK_IDENT];
             if (check && (ts->tok & SYM_FIELD))
-                tcc_error("duplicate member '%s'", get_tok_str(v, NULL));
+                brim_error("duplicate member '%s'", get_tok_str(v, NULL));
             ts->tok ^= SYM_FIELD;
         } else if ((s->type.t & VT_BTYPE) == VT_STRUCT)
             check_fields (&s->type, check);
@@ -4264,8 +4264,8 @@ static void struct_layout(CType *type, AttributeDef *ad)
 {
     int size, align, maxalign, offset, c, bit_pos, bit_size;
     int packed, a, bt, prevbt, prev_bit_size;
-    int pcc = !tcc_state->ms_bitfields;
-    int pragma_pack = *tcc_state->pack_stack_ptr;
+    int pcc = !brim_state->ms_bitfields;
+    int pragma_pack = *brim_state->pack_stack_ptr;
     Sym *f;
 
     maxalign = 1;
@@ -4451,7 +4451,7 @@ static void struct_layout(CType *type, AttributeDef *ad)
         size = type_size(&f->type, &align);
 
         if (bit_pos + bit_size <= size * 8 && f->c + size <= c
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
             && !(f->c & (align - 1))
 #endif
             )
@@ -4481,7 +4481,7 @@ static void struct_layout(CType *type, AttributeDef *ad)
         }
 
         if (px + bit_size <= s * 8 && cx + s <= c
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
             && !(cx & (align - 1))
 #endif
             ) {
@@ -4555,7 +4555,7 @@ static void struct_decl(CType *type, int u)
                 goto do_decl;
             if (u == VT_ENUM && IS_ENUM(s->type.t)) /* XXX: check integral types */
                 goto do_decl;
-            tcc_error("redeclaration of '%s'", get_tok_str(v, NULL));
+            brim_error("redeclaration of '%s'", get_tok_str(v, NULL));
         }
     } else {
         if (tok != '{')
@@ -4576,7 +4576,7 @@ do_decl:
         next();
         if (s->c != -1
             && !(u == VT_ENUM && s->c == 0)) /* not yet defined typed enum */
-            tcc_error("struct/union/enum already defined");
+            brim_error("struct/union/enum already defined");
         s->c = -2;
         /* cannot be empty */
         /* non empty enums are not allowed */
@@ -4600,7 +4600,7 @@ do_decl:
 		    ll = expr_const64();
                 }
                 if (bt && !in_range(ll, t.t))
-		    tcc_error("enumerator '%s' out of range of its type",
+		    brim_error("enumerator '%s' out of range of its type",
 			get_tok_str(v, NULL));
                 ss = sym_push(v, &t, VT_CONST, 0);
                 ss->enum_val = ll;
@@ -4665,7 +4665,7 @@ do_decl:
 		}
                 while (1) {
 		    if (flexible)
-		        tcc_error("flexible array member '%s' not at the end of struct",
+		        brim_error("flexible array member '%s' not at the end of struct",
                               get_tok_str(v, NULL));
                     bit_size = -1;
                     v = 0;
@@ -4679,7 +4679,7 @@ do_decl:
                     	    else {
 				int v = btype.ref->v;
 				if ((v & ~SYM_STRUCT) < SYM_FIRST_ANOM) {
-				    if (tcc_state->ms_extensions == 0)
+				    if (brim_state->ms_extensions == 0)
                         		expect("identifier");
 				}
                     	    }
@@ -4688,13 +4688,13 @@ do_decl:
 			    if ((u == VT_STRUCT) && (type1.t & VT_ARRAY) && c)
 			        flexible = 1;
 			    else
-			        tcc_error("field '%s' has incomplete type",
+			        brim_error("field '%s' has incomplete type",
                                       get_tok_str(v, NULL));
                         }
                         if ((type1.t & VT_BTYPE) == VT_FUNC ||
 			    (type1.t & VT_BTYPE) == VT_VOID ||
                             (type1.t & VT_STORAGE))
-                            tcc_error("invalid type for '%s'", 
+                            brim_error("invalid type for '%s'", 
                                   get_tok_str(v, NULL));
                     }
                     if (tok == ':') {
@@ -4702,10 +4702,10 @@ do_decl:
                         bit_size = expr_const();
                         /* XXX: handle v = 0 case for messages */
                         if (bit_size < 0)
-                            tcc_error("negative width in bit-field '%s'", 
+                            brim_error("negative width in bit-field '%s'", 
                                   get_tok_str(v, NULL));
                         if (v && bit_size == 0)
-                            tcc_error("zero width for bit-field '%s'", 
+                            brim_error("zero width for bit-field '%s'", 
                                   get_tok_str(v, NULL));
 			parse_attribute(&ad1);
                     }
@@ -4717,18 +4717,18 @@ do_decl:
                             bt != VT_SHORT &&
                             bt != VT_BOOL &&
                             bt != VT_LLONG)
-                            tcc_error("bitfields must have scalar type");
+                            brim_error("bitfields must have scalar type");
                         bsize = size * 8;
                         if (bit_size > bsize) {
-                            tcc_error("width of '%s' exceeds its type",
+                            brim_error("width of '%s' exceeds its type",
                                   get_tok_str(v, NULL));
                         } else if (bit_size == bsize
-				    && !*tcc_state->pack_stack_ptr
+				    && !*brim_state->pack_stack_ptr
                                     && !ad.a.packed && !ad1.a.packed) {
                             /* no need for bit fields */
                             ;
                         } else if (bit_size == 64) {
-                            tcc_error("field width 64 not implemented");
+                            brim_error("field width 64 not implemented");
                         } else {
                             type1.t = (type1.t & ~VT_STRUCT_MASK)
                                 | VT_BITFIELD
@@ -4762,14 +4762,14 @@ do_decl:
             skip('}');
 	    parse_attribute(&ad);
             if (ad.cleanup_func) {
-                tcc_warning("attribute '__cleanup__' ignored on type");
+                brim_warning("attribute '__cleanup__' ignored on type");
             }
 	    check_fields(type, 1);
 	    check_fields(type, 0);
             struct_layout(type, &ad);
         }
         if (debug_modes)
-            tcc_debug_fix_forw(tcc_state, type);
+            brim_debug_fix_forw(brim_state, type);
     }
 }
 
@@ -4818,7 +4818,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
         basic_type1:
             if (u == VT_SHORT || u == VT_LONG) {
                 if (st != -1 || (bt != -1 && bt != VT_INT))
-                    tmbt: tcc_error("too many basic types");
+                    tmbt: brim_error("too many basic types");
                 st = u;
             } else {
                 if (bt != -1 || (st != -1 && u != VT_INT))
@@ -4855,7 +4855,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
               } else {
                   n = expr_const();
                   if (n < 0 || (n & (n - 1)) != 0)
-                    tcc_error("alignment must be a positive power of two");
+                    brim_error("alignment must be a positive power of two");
               }
               skip(')');
               ad->a.aligned = exact_log2p1(n);
@@ -4876,7 +4876,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
             u = VT_BOOL;
             goto basic_type;
         case TOK_COMPLEX:
-            tcc_error("_Complex is not yet supported");
+            brim_error("_Complex is not yet supported");
         case TOK_FLOAT:
             u = VT_FLOAT;
             goto basic_type;
@@ -4937,7 +4937,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
         case TOK_SIGNED2:
         case TOK_SIGNED3:
             if ((t & (VT_DEFSIGN|VT_UNSIGNED)) == (VT_DEFSIGN|VT_UNSIGNED))
-                tcc_error("signed and unsigned modifier");
+                brim_error("signed and unsigned modifier");
             t |= VT_DEFSIGN;
             next();
             typespec_found = 1;
@@ -4951,7 +4951,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
             break;
         case TOK_UNSIGNED:
             if ((t & (VT_DEFSIGN|VT_UNSIGNED)) == VT_DEFSIGN)
-                tcc_error("signed and unsigned modifier");
+                brim_error("signed and unsigned modifier");
             t |= VT_DEFSIGN | VT_UNSIGNED;
             next();
             typespec_found = 1;
@@ -4969,7 +4969,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
             goto storage;
        storage:
             if (t & (VT_EXTERN|VT_STATIC|VT_TYPEDEF) & ~g)
-                tcc_error("multiple storage classes");
+                brim_error("multiple storage classes");
             t |= g;
             next();
             break;
@@ -5001,7 +5001,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
             next();
             parse_expr_type(&type1);
             if (type1.t & VT_BITFIELD)
-                tcc_error("typeof applied to a bit-field");
+                brim_error("typeof applied to a bit-field");
             if ((n == TOK_TYPEOF_UNQUAL1 || n == TOK_TYPEOF_UNQUAL2)
                 && type_qualifiers(&type1))
                 copy_type_refs(&type1)->t &= ~VT_QUAL;
@@ -5016,7 +5016,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
         case TOK_THREAD_LOCAL:
         case TOK___thread:
             if (t & VT_TLS)
-                tcc_error("multiple thread-local storage specifiers");
+                brim_error("multiple thread-local storage specifiers");
             t |= VT_TLS;
             next();
             break;
@@ -5052,7 +5052,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
         type_found = 1;
     }
 the_end:
-    if (tcc_state->char_is_unsigned) {
+    if (brim_state->char_is_unsigned) {
         if ((t & (VT_DEFSIGN|VT_BTYPE)) == VT_BYTE)
             t |= VT_UNSIGNED;
     }
@@ -5060,7 +5060,7 @@ the_end:
     bt = t & (VT_BTYPE|VT_LONG);
     if (bt == VT_LONG)
         t |= LONG_SIZE == 8 ? VT_LLONG : VT_INT;
-#ifdef TCC_USING_DOUBLE_FOR_LDOUBLE
+#ifdef BRIM_USING_DOUBLE_FOR_LDOUBLE
     if (bt == VT_LDOUBLE)
         t = (t & ~(VT_BTYPE|VT_LONG)) | (VT_DOUBLE|VT_LONG);
 #endif
@@ -5145,7 +5145,7 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
                         break;
                     type_decl(&pt, &ad1, &n, TYPE_DIRECT | TYPE_ABSTRACT | TYPE_PARAM);
                     if ((pt.t & VT_BTYPE) == VT_VOID)
-                        tcc_error("parameter declared as void");
+                        brim_error("parameter declared as void");
                     if (n == 0 || (td & TYPE_PARAM))
                         n |= SYM_FIELD;
                 } else {
@@ -5172,7 +5172,7 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
                     break;
                 }
 		if (l == FUNC_NEW && !parse_btype(&pt, &ad1, 0))
-		    tcc_error("invalid type");
+		    brim_error("invalid type");
             }
         } else
             /* if no parameters, then old type prototype */
@@ -5260,10 +5260,10 @@ check:
             if ((vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST) {
                 n = vtop->c.i;
                 if (n < 0)
-                    tcc_error("invalid array size");
+                    brim_error("invalid array size");
             } else {
                 if (!is_integer_btype(vtop->type.t & VT_BTYPE))
-                    tcc_error("size of variable length array should be an integer");
+                    brim_error("size of variable length array should be an integer");
                 n = 0;
                 t1 = VT_VLA;
             }
@@ -5273,17 +5273,17 @@ check:
         post_type(type, ad, storage, (td & ~(TYPE_DIRECT|TYPE_ABSTRACT)) | TYPE_NEST);
 
         if ((type->t & VT_BTYPE) == VT_FUNC)
-            tcc_error("declaration of an array of functions");
+            brim_error("declaration of an array of functions");
         if ((type->t & VT_BTYPE) == VT_VOID
             || type_size(type, &align) < 0)
-            tcc_error("declaration of an array of incomplete type elements");
+            brim_error("declaration of an array of incomplete type elements");
 
         t1 |= type->t & VT_VLA;
 
         if (t1 & VT_VLA) {
             if (n < 0) {
 		if  (td & TYPE_NEST)
-                    tcc_error("need explicit inner array size in VLAs");
+                    brim_error("need explicit inner array size in VLAs");
 	    }
 	    else {
                 loc -= type_size(&int_type, &align);
@@ -5417,8 +5417,8 @@ ST_FUNC void indir(void)
         && (vtop->type.t & VT_BTYPE) != VT_FUNC) {
         vtop->r |= VT_LVAL;
         /* if bound checking, the referenced pointer must be checked */
-#ifdef CONFIG_TCC_BCHECK
-        if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+        if (brim_state->do_bounds_check)
             vtop->r |= VT_MUSTBOUND;
 #endif
     }
@@ -5447,7 +5447,7 @@ static void gfunc_param_typed(Sym *func, Sym *arg)
             force_charshort_cast();
         }
     } else if (arg == NULL) {
-        tcc_error("too many arguments to function");
+        brim_error("too many arguments to function");
     } else {
         type = arg->type;
         type.t &= ~VT_CONSTANT; /* need to do that to avoid false warning */
@@ -5565,7 +5565,7 @@ static void parse_atomic(int atok)
          * m memory model
          */
 
-        /* keep in order of appearance in tcctok.h: */
+        /* keep in order of appearance in brimtok.h: */
         /* __atomic_store */            "alm.?",
         /* __atomic_load */             "Asm.v",
         /* __atomic_exchange */         "alsm.v",
@@ -5607,13 +5607,13 @@ static void parse_atomic(int atok)
                 expect("integral or integer-sized pointer target type");
             /* GCC does not care either: */
             /* if (!(atom->t & VT_ATOMIC))
-                tcc_warning("pointer target declaration is missing '_Atomic'"); */
+                brim_warning("pointer target declaration is missing '_Atomic'"); */
             break;
 
         case 'p':
             if ((vtop->type.t & VT_BTYPE) != VT_PTR
              || type_size(pointed_type(&vtop->type), &align) != size)
-                tcc_error("pointer target type mismatch in argument %d", arg + 1);
+                brim_error("pointer target type mismatch in argument %d", arg + 1);
             gen_assign_cast(atom_ptr);
             break;
         case 'v':
@@ -5686,7 +5686,7 @@ ST_FUNC void unary(void)
 
     /* generate line number info */
     if (debug_modes)
-        tcc_debug_line(tcc_state), tcc_tcov_check_line (tcc_state, 1);
+        brim_debug_line(brim_state), brim_tcov_check_line (brim_state, 1);
 
     type.ref = NULL;
     /* XXX: GCC 2.95.3 does not generate a table although it should be
@@ -5697,7 +5697,7 @@ ST_FUNC void unary(void)
         next();
         goto tok_next;
     case TOK_LCHAR:
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         t = VT_SHORT|VT_UNSIGNED;
         goto push_tokc;
 #endif
@@ -5725,7 +5725,7 @@ ST_FUNC void unary(void)
         t = VT_DOUBLE;
 	goto push_tokc;
     case TOK_CLDOUBLE:
-#ifdef TCC_USING_DOUBLE_FOR_LDOUBLE
+#ifdef BRIM_USING_DOUBLE_FOR_LDOUBLE
         t = VT_DOUBLE | VT_LONG;
         tokc.d = tokc.ld;
 #else
@@ -5750,7 +5750,7 @@ ST_FUNC void unary(void)
         tokc.str.data = tokcstr.data;
         goto case_TOK_STR;
     case TOK_LSTR:
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
         t = VT_SHORT | VT_UNSIGNED;
 #else
         t = VT_INT;
@@ -5761,7 +5761,7 @@ ST_FUNC void unary(void)
         /* string parsing */
         t = char_type.t;
     str_init:
-        if (tcc_state->warn_write_strings & WARN_ON)
+        if (brim_state->warn_write_strings & WARN_ON)
             t |= VT_CONSTANT;
         type.t = t;
         mk_pointer(&type);
@@ -5802,7 +5802,7 @@ ST_FUNC void unary(void)
             if (CONST_WANTED && !NOEVAL_WANTED)
                 expect("constant");
             if (0 == local_scope)
-                tcc_error("statement expression outside of function");
+                brim_error("statement expression outside of function");
             /* save all registers */
             save_regs(0);
             /* statement expression : we do not accept break/continue
@@ -5861,7 +5861,7 @@ ST_FUNC void unary(void)
         next();
         unary();
         if ((vtop->type.t & VT_BTYPE) == VT_PTR)
-            tcc_error("pointer not accepted for unary plus");
+            brim_error("pointer not accepted for unary plus");
         /* In order to force cast, we add zero, except for floating point
 	   where we really need an noop (otherwise -0.0 will be transformed
 	   into +0.0).  */
@@ -5956,13 +5956,13 @@ ST_FUNC void unary(void)
             skip('(');
             level = expr_const();
             if (level < 0)
-                tcc_error("%s only takes positive integers", get_tok_str(tok1, 0));
+                brim_error("%s only takes positive integers", get_tok_str(tok1, 0));
             skip(')');
             type.t = VT_VOID;
             mk_pointer(&type);
             vset(&type, VT_LOCAL, 0);       /* local frame */
             while (level--) {
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
                 vpushi(2*PTR_SIZE);
                 gen_op('-');
 #endif
@@ -5971,10 +5971,10 @@ ST_FUNC void unary(void)
             }
             if (tok1 == TOK_builtin_return_address) {
                 // assume return address is just above frame pointer on stack
-#ifdef TCC_TARGET_ARM
+#ifdef BRIM_TARGET_ARM
                 vpushi(2*PTR_SIZE);
                 gen_op('+');
-#elif defined TCC_TARGET_RISCV64
+#elif defined BRIM_TARGET_RISCV64
                 vpushi(PTR_SIZE);
                 gen_op('-');
 #else
@@ -5986,27 +5986,27 @@ ST_FUNC void unary(void)
             }
         }
         break;
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     case TOK_builtin_va_start:
         parse_builtin_params(0, "ee");
         r = vtop->r & VT_VALMASK;
         if (r == VT_LLOCAL)
             r = VT_LOCAL;
         if (r != VT_LOCAL)
-            tcc_error("__builtin_va_start expects a local variable");
+            brim_error("__builtin_va_start expects a local variable");
         gen_va_start();
 	vstore();
         break;
 #endif
-#ifdef TCC_TARGET_X86_64
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_X86_64
+#ifdef BRIM_TARGET_PE
     case TOK_builtin_va_start:
 	parse_builtin_params(0, "ee");
         r = vtop->r & VT_VALMASK;
         if (r == VT_LLOCAL)
             r = VT_LOCAL;
         if (r != VT_LOCAL)
-            tcc_error("__builtin_va_start expects a local variable");
+            brim_error("__builtin_va_start expects a local variable");
         vtop->r = r;
 	vtop->type = char_pointer_type;
 	vtop->c.i += 8;
@@ -6022,7 +6022,7 @@ ST_FUNC void unary(void)
 #endif
 #endif
 
-#ifdef TCC_TARGET_ARM64
+#ifdef BRIM_TARGET_ARM64
     case TOK_builtin_va_start: {
 	parse_builtin_params(0, "ee");
         //xx check types
@@ -6041,7 +6041,7 @@ ST_FUNC void unary(void)
         break;
     }
 #endif
-#ifdef TCC_TARGET_ARM64
+#ifdef BRIM_TARGET_ARM64
     case TOK___arm64_clear_cache: {
 	parse_builtin_params(0, "ee");
         gen_clear_cache();
@@ -6050,7 +6050,7 @@ ST_FUNC void unary(void)
         break;
     }
 #endif
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
     case TOK___riscv64_clear_cache: {
 	parse_builtin_params(0, "ee");
 	vpop();
@@ -6147,7 +6147,7 @@ ST_FUNC void unary(void)
 	    skip(',');
 	    if (tok == TOK_DEFAULT) {
 		if (has_default)
-		    tcc_error("too many 'default'");
+		    brim_error("too many 'default'");
 		has_default = 1;
 		if (!has_match)
 		    learn = 1;
@@ -6158,7 +6158,7 @@ ST_FUNC void unary(void)
 		type_decl(&type, &ad, &v, TYPE_ABSTRACT);
 		if (compare_types(&controlling_type, &type, 0)) {
 		    if (has_match) {
-		      tcc_error("type match twice");
+		      brim_error("type match twice");
 		    }
 		    has_match = 1;
 		    learn = 1;
@@ -6178,7 +6178,7 @@ ST_FUNC void unary(void)
 	if (!str) {
 	    char buf[60];
 	    type_to_str(buf, sizeof buf, &controlling_type, NULL);
-	    tcc_error("type '%s' does not match any association", buf);
+	    brim_error("type '%s' does not match any association", buf);
 	}
 	begin_macro(str, 1);
 	next();
@@ -6207,18 +6207,18 @@ special_math_val:
     default:
     tok_identifier:
         if (tok < TOK_UIDENT)
-            tcc_error("expression expected before '%s'", get_tok_str(tok, &tokc));
+            brim_error("expression expected before '%s'", get_tok_str(tok, &tokc));
         t = tok;
         next();
         s = sym_find(t);
         if (!s || IS_ASM_SYM(s)) {
             const char *name = get_tok_str(t, NULL);
             if (tok != '(')
-                tcc_error("'%s' undeclared", name);
+                brim_error("'%s' undeclared", name);
             /* for simple function calls, we tolerate undeclared
                external reference to int() function */
             if (!func_old)
-            tcc_warning_c(warn_implicit_function_declaration)(
+            brim_warning_c(warn_implicit_function_declaration)(
                 "implicit declaration of function '%s'", name);
             s = external_global_sym(t, &func_old_type);
         }
@@ -6237,7 +6237,7 @@ special_math_val:
 
         if (r & VT_SYM) {
             vtop->c.i = 0;
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
             if (s->a.dllimport) {
                 mk_pointer(&vtop->type);
                 vtop->r |= VT_LVAL;
@@ -6277,9 +6277,9 @@ special_math_val:
             /* an array is never an lvalue */
             if (!(vtop->type.t & VT_ARRAY)) {
                 vtop->r |= VT_LVAL;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
                 /* if bound checking, the referenced pointer must be checked */
-                if (tcc_state->do_bounds_check)
+                if (brim_state->do_bounds_check)
                     vtop->r |= VT_MUSTBOUND;
 #endif
             }
@@ -6324,7 +6324,7 @@ special_math_val:
                 if (ret_nregs <= 0) {
                     /* get some space for the returned structure */
                     size = type_size(&s->type, &align);
-#ifdef TCC_TARGET_ARM64
+#ifdef BRIM_TARGET_ARM64
                 /* On arm64, a small struct is return in registers.
                    It is much easier to write it to memory if we know
                    that we are allowed to write some extra bytes, so
@@ -6339,8 +6339,8 @@ special_math_val:
                     /* pass it as 'int' to avoid structure arg passing
                        problems */
                     vseti(VT_LOCAL, loc);
-#ifdef CONFIG_TCC_BCHECK
-                    if (tcc_state->do_bounds_check)
+#ifdef CONFIG_BRIM_BCHECK
+                    if (brim_state->do_bounds_check)
                         --loc;
 #endif
                     ret.c = vtop->c;
@@ -6362,7 +6362,7 @@ special_math_val:
 
             p = NULL;
             if (tok != ')') {
-                r = tcc_state->reverse_funcargs;
+                r = brim_state->reverse_funcargs;
                 for(;;) {
                     if (r) {
                         skip_or_save_block(&p2);
@@ -6380,7 +6380,7 @@ special_math_val:
                 }
             }
             if (sa)
-                tcc_error("too few arguments to function");
+                brim_error("too few arguments to function");
 
             if (p) { /* with reverse_funcargs */
                 for (n = 0; p; p = p2, ++n) {
@@ -6403,7 +6403,7 @@ special_math_val:
 
             if (ret_nregs < 0) {
                 vsetc(&ret.type, ret.r, &ret.c);
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
                 arch_transfer_ret_regs(1);
 #endif
             } else {
@@ -6449,7 +6449,7 @@ special_math_val:
                 }
 
                 /* Promote char/short return values. This is matters only
-                   for calling function that were not compiled by TCC and
+                   for calling function that were not compiled by BRIM and
                    only on some architectures.  For those where it doesn't
                    matter we expect things to be already promoted to int,
                    but not larger.  */
@@ -6464,7 +6464,7 @@ special_math_val:
             }
             if (s->f.func_noreturn) {
                 if (debug_modes)
-	            tcc_tcov_block_end(tcc_state, -1);
+	            brim_tcov_block_end(brim_state, -1);
                 CODE_OFF();
 	    }
         } else {
@@ -6761,7 +6761,7 @@ static void expr_cond(void)
             gvtst_set(0, t1);
             gvtst_set(1, t2);
             gen_cast(&type);
-            //  tcc_warning("two conditions expr_cond");
+            //  brim_warning("two conditions expr_cond");
             return;
         }
 
@@ -6887,14 +6887,14 @@ ST_FUNC int expr_const(void)
     int64_t wc = expr_const64();
     c = wc;
     if (c != wc && (unsigned)c != wc)
-        tcc_error("constant exceeds 32 bit");
+        brim_error("constant exceeds 32 bit");
     return c;
 }
 
 /* ------------------------------------------------------------------------- */
 /* return from function */
 
-#ifndef TCC_TARGET_ARM64
+#ifndef BRIM_TARGET_ARM64
 static void gfunc_return(CType *func_type)
 {
     if ((func_type->t & VT_BTYPE) == VT_STRUCT) {
@@ -6903,7 +6903,7 @@ static void gfunc_return(CType *func_type)
         ret_nregs = gfunc_sret(func_type, func_var, &ret_type,
                                &ret_align, &regsize);
         if (ret_nregs < 0) {
-#ifdef TCC_TARGET_RISCV64
+#ifdef BRIM_TARGET_RISCV64
             arch_transfer_ret_regs(0);
 #endif
         } else if (0 == ret_nregs) {
@@ -6971,7 +6971,7 @@ static void check_func_return(void)
         vpushi(0);
         gfunc_return(&func_vt);
     } else {
-        tcc_warning("function might return no value: '%s'", funcname);
+        brim_warning("function might return no value: '%s'", funcname);
     }
 }
 
@@ -7002,11 +7002,11 @@ static void case_sort(struct switch_t *sw)
         if (case_cmp(p[0]->v2, p[1]->v1) >= 0) {
             int l1 = p[0]->line, l2 = p[1]->line;
             /* using special format "%i:..." to show specific line */
-            tcc_error("%i:duplicate case value", l1 > l2 ? l1 : l2);
+            brim_error("%i:duplicate case value", l1 > l2 ? l1 : l2);
         } else if (p[0]->v2 + 1 == p[1]->v1 && p[0]->ind == p[1]->ind) {
             /* treat "case 1: case 2: case 3:" like "case 1 ... 3: */
             p[1]->v1 = p[0]->v1;
-            tcc_free(p[0]);
+            brim_free(p[0]);
             memmove(p, p + 1, (--sw->n - (p - sw->p)) * sizeof *p);
         } else
             ++p;
@@ -7053,7 +7053,7 @@ static void end_switch(void)
     struct switch_t *sw = cur_switch;
     dynarray_reset(&sw->p, &sw->n);
     cur_switch = sw->prev;
-    tcc_free(sw);
+    brim_free(sw);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -7182,7 +7182,7 @@ static void prev_scope(struct scope *o, int is_expr)
         block_cleanup(o->prev);
 
     if (debug_modes)
-        tcc_debug_end_scope(o->lstk, !is_expr);
+        brim_debug_end_scope(o->lstk, !is_expr);
 
     /* pop locally defined labels */
     label_pop(&local_label_stack, o->llstk, is_expr);
@@ -7274,7 +7274,7 @@ again:
     next();
 
     if (debug_modes)
-        tcc_tcov_check_line (tcc_state, 0), tcc_tcov_block_begin (tcc_state);
+        brim_tcov_check_line (brim_state, 0), brim_tcov_block_begin (brim_state);
 
     if (t == TOK_IF) {
         new_scope_s(&o);
@@ -7310,7 +7310,7 @@ again:
 
     } else if (t == '{') {
         if (debug_modes)
-            tcc_debug_stabn(tcc_state, N_LBRAC, ind - func_ind);
+            brim_debug_stabn(brim_state, N_LBRAC, ind - func_ind);
         new_scope(&o);
 
         /* handle local labels declarations */
@@ -7334,7 +7334,7 @@ again:
 
         prev_scope(&o, flags & STMT_EXPR);
         if (debug_modes)
-            tcc_debug_stabn(tcc_state, N_RBRAC, ind - func_ind);
+            brim_debug_stabn(brim_state, N_RBRAC, ind - func_ind);
         if (local_scope)
             next();
         else if (!nocode_wanted)
@@ -7348,13 +7348,13 @@ again:
                 gen_assign_cast(&func_vt);
             } else {
                 if (vtop->type.t != VT_VOID)
-                    tcc_warning("void function returns a value");
+                    brim_warning("void function returns a value");
                 vtop--;
             }
         } else if (b && func_old && (func_vt.t & VT_BTYPE) == VT_INT) {
             vpushi(0);
         } else if (b) {
-            tcc_warning("'return' with no value");
+            brim_warning("'return' with no value");
             b = 0;
         }
         leave_scope(root_scope);
@@ -7365,13 +7365,13 @@ again:
         if (tok != '}' || local_scope != 1)
             rsym = gjmp(rsym);
         if (debug_modes)
-	    tcc_tcov_block_end (tcc_state, -1);
+	    brim_tcov_block_end (brim_state, -1);
         CODE_OFF();
 
     } else if (t == TOK_BREAK) {
         /* compute jump */
         if (!cur_scope->bsym)
-            tcc_error("cannot break");
+            brim_error("cannot break");
         if (cur_switch && cur_scope->bsym == cur_switch->bsym)
             leave_scope(cur_switch->scope);
         else
@@ -7382,7 +7382,7 @@ again:
     } else if (t == TOK_CONTINUE) {
         /* compute jump */
         if (!cur_scope->csym)
-            tcc_error("cannot continue");
+            brim_error("cannot continue");
         leave_scope(loop_scope);
         *cur_scope->csym = gjmp(*cur_scope->csym);
         skip(';');
@@ -7441,7 +7441,7 @@ again:
     } else if (t == TOK_SWITCH) {
         struct switch_t *sw;
 
-        sw = tcc_mallocz(sizeof *sw);
+        sw = brim_mallocz(sizeof *sw);
         sw->bsym = &a;
         sw->scope = cur_scope;
         sw->prev = cur_switch;
@@ -7452,7 +7452,7 @@ again:
         skip('(');
         gexpr_decl();
         if (!is_integer_btype(vtop->type.t & VT_BTYPE))
-            tcc_error("switch value not an integer");
+            brim_error("switch value not an integer");
         skip(')');
         sw->sv = *vtop--; /* save switch value */
         a = 0;
@@ -7483,7 +7483,7 @@ again:
         struct case_t *cr;
         if (!cur_switch)
             expect("switch");
-        cr = tcc_malloc(sizeof(struct case_t));
+        cr = brim_malloc(sizeof(struct case_t));
         dynarray_add(&cur_switch->p, &cur_switch->n, cr);
         t = cur_switch->sv.type.t;
         cr->v1 = cr->v2 = value64(expr_const64(), t);
@@ -7491,7 +7491,7 @@ again:
             next();
             cr->v2 = value64(expr_const64(), t);
             if (case_cmp(cr->v2, cr->v1) < 0)
-                tcc_warning("empty case range");
+                brim_warning("empty case range");
         }
         /* case and default are unreachable from a switch under nocode_wanted */
         if (!cur_switch->nocode_wanted)
@@ -7504,7 +7504,7 @@ again:
         if (!cur_switch)
             expect("switch");
         if (cur_switch->def_sym)
-            tcc_error("too many 'default'");
+            brim_error("too many 'default'");
         cur_switch->def_sym = cur_switch->nocode_wanted ? -1 : gind();
         skip(':');
         goto block_after_label;
@@ -7557,7 +7557,7 @@ again:
             s = label_find(t);
             if (s) {
                 if (s->r == LABEL_DEFINED)
-                    tcc_error("duplicate label '%s'", get_tok_str(s->v, NULL));
+                    brim_error("duplicate label '%s'", get_tok_str(s->v, NULL));
                 s->r = LABEL_DEFINED;
 		if (s->next) {
 		    Sym *pcl; /* pending cleanup goto */
@@ -7577,7 +7577,7 @@ again:
             parse_attribute(NULL);
 
             if (debug_modes)
-                tcc_tcov_reset_ind(tcc_state);
+                brim_tcov_reset_ind(brim_state);
             vla_restore(cur_scope->vla.loc);
 
             if (tok != '}') {
@@ -7586,7 +7586,7 @@ again:
                 /* C23: insert implicit null-statement whithin compound statement */
             } else {
                 /* we accept this, but it is a mistake */
-                tcc_warning_c(warn_all)("deprecated use of label at end of compound statement");
+                brim_warning_c(warn_all)("deprecated use of label at end of compound statement");
             }
         } else {
             /* expression case */
@@ -7606,7 +7606,7 @@ again:
     }
 
     if (debug_modes)
-        tcc_tcov_check_line (tcc_state, 0), tcc_tcov_block_end (tcc_state, 0);
+        brim_tcov_check_line (brim_state, 0), brim_tcov_block_end (brim_state, 0);
 }
 
 /* This skips over a stream of tokens containing balanced {} and ()
@@ -7632,7 +7632,7 @@ static void skip_or_save_block(TokenString **str)
              break;
 	if (t == TOK_EOF) {
 	     if (str || level > 0)
-	       tcc_error("unexpected end of file");
+	       brim_error("unexpected end of file");
 	     else
 	       break;
 	}
@@ -7669,11 +7669,11 @@ static void parse_init_elem(int expr_type)
         if (((vtop->r & (VT_VALMASK | VT_LVAL)) != VT_CONST
              && ((vtop->r & (VT_SYM|VT_LVAL)) != (VT_SYM|VT_LVAL)
                  || vtop->sym->v < SYM_FIRST_ANOM))
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
                  || ((vtop->r & VT_SYM) && vtop->sym->a.dllimport)
 #endif
            )
-            tcc_error("initializer element is not constant");
+            brim_error("initializer element is not constant");
         break;
     case EXPR_ANY:
         expr_eq();
@@ -7686,7 +7686,7 @@ static void init_assert(init_params *p, int offset)
 {
     if (p->sec ? !NODATA_WANTED && offset > p->sec->data_offset
                : !nocode_wanted && offset > p->local_offset)
-        tcc_internal_error("initializer overflow");
+        brim_internal_error("initializer overflow");
 }
 #else
 #define init_assert(sec, offset)
@@ -7703,7 +7703,7 @@ static void init_putz(init_params *p, unsigned long c, int size)
         vseti(VT_LOCAL, c);
         vpushi(0);
         vpushs(size);
-#if defined TCC_TARGET_ARM && defined TCC_ARM_EABI
+#if defined BRIM_TARGET_ARM && defined BRIM_ARM_EABI
         vswap();  /* using __aeabi_memset(void*, size_t, int) */
 #endif
         gfunc_call(3);
@@ -7743,7 +7743,7 @@ static void decl_design_flex(init_params *p, Sym *ref, int index)
         if (index >= ref->c)
             ref->c = index + 1;
     } else if (ref->c < 0 && index >= 0)
-        tcc_error("flexible array has zero size in this context");
+        brim_error("flexible array has zero size in this context");
 }
 
 /* t is the array or struct type. c is the array or struct
@@ -7787,7 +7787,7 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
             s = type->ref;
             decl_design_flex(p, s, index_last);
             if (index < 0 || index_last >= s->c || index_last < index)
-	        tcc_error("index exceeds array bounds or range is empty");
+	        brim_error("index exceeds array bounds or range is empty");
             if (cur_field)
 		(*cur_field)->c = index_last;
             type = pointed_type(type);
@@ -7836,7 +7836,7 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
             s = type->ref;
             decl_design_flex(p, s, index);
             if (index >= s->c)
-                tcc_error("too many initializers");
+                brim_error("too many initializers");
             type = pointed_type(type);
             elem_size = type_size(type, &align);
             c += index * elem_size;
@@ -7847,7 +7847,7 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
 		   is_integer_btype(f->type.t & VT_BTYPE))
 	        *cur_field = f = f->next;
             if (!f)
-                tcc_error("too many initializers");
+                brim_error("too many initializers");
 	    type = &f->type;
             c += f->c;
         }
@@ -7896,7 +7896,7 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
 static void write_ldouble(unsigned char *d, void *s)
 {
     //printf("long double %Lf\n", *(long double*)s);
-#ifdef TCC_CROSS_TEST
+#ifdef BRIM_CROSS_TEST
     if (LDOUBLE_SIZE >= 10) {
         double b = *(long double*)s;
         s = &b;
@@ -7919,7 +7919,7 @@ static void write_ldouble(unsigned char *d, void *s)
         e = (e & 0x8000) | (f + 0x3C00);
         m |= 1ULL<<63;
     set:
-    #if (defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64)
+    #if (defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64)
         /* double -> extended */
         write64le(d, m);
         write16le(d+8, e);
@@ -7934,16 +7934,16 @@ static void write_ldouble(unsigned char *d, void *s)
         /* long double -> double */
         double b = *(long double*)s;
         memcpy(d, &b, 8);
-    #elif (__i386__ || __x86_64__) && (defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64)
+    #elif (__i386__ || __x86_64__) && (defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64)
         /* extended -> extended */
         memcpy(d, s, 10);
-    #elif (__i386__ || __x86_64__) && (defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64)
+    #elif (__i386__ || __x86_64__) && (defined BRIM_TARGET_ARM64 || defined BRIM_TARGET_RISCV64)
         /* extended -> quad */
         uint64_t m = *(uint64_t*)s;
         int e = *(uint16_t*)((char*)s + 8);
         write64le(d+6, m << 1);
         write16le(d+14, e);
-    #elif (__aarch64__ || __riscv) && (defined TCC_TARGET_I386 || defined TCC_TARGET_X86_64)
+    #elif (__aarch64__ || __riscv) && (defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64)
         /* quad -> extended */
         uint64_t m = read64le((char*)s + 6);
         int e = read16le((char*)s + 14);
@@ -7988,7 +7988,7 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
                 || (type->t & VT_BITFIELD))
             && !((vtop->r & VT_CONST) && vtop->sym->v >= SYM_FIRST_ANOM)
             )
-            tcc_error("initializer element is not computable at load time");
+            brim_error("initializer element is not computable at load time");
 
         if (NODATA_WANTED) {
             vtop--;
@@ -8008,7 +8008,7 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
 	    ElfSym *esym;
 	    ElfW_Rel *rel;
 	    esym = elfsym(vtop->sym);
-	    ssec = tcc_state->sections[esym->st_shndx];
+	    ssec = brim_state->sections[esym->st_shndx];
 	    memmove (ptr, ssec->data + esym->st_value + (int)vtop->c.i, size);
 	    if (ssec->reloc) {
 		/* We need to copy over all memory contents, and that
@@ -8074,7 +8074,7 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
 		break;
 
 #if PTR_SIZE == 8
-            /* intptr_t may need a reloc too, see tcctest.c:relocation_test() */
+            /* intptr_t may need a reloc too, see brimtest.c:relocation_test() */
 	    case VT_LLONG:
 	    case VT_PTR:
 	        if (vtop->r & VT_SYM)
@@ -8097,7 +8097,7 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
 	        break;
 #endif
 	    default:
-                //tcc_internal_error("unexpected type");
+                //brim_internal_error("unexpected type");
                 break;
 	    }
 	}
@@ -8125,7 +8125,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 
     /* generate line number info */
     if (debug_modes && !(flags & DIF_SIZE_ONLY) && !p->sec)
-        tcc_debug_line(tcc_state), tcc_tcov_check_line (tcc_state, 1);
+        brim_debug_line(brim_state), brim_tcov_check_line (brim_state, 1);
 
     if (!(flags & DIF_HAVE_ELEM) && tok != '{' &&
 	/* In case of strings we have special handling for arrays, so
@@ -8163,7 +8163,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
         /* only parse strings here if correct type (otherwise: handle
            them as ((w)char *) expressions */
         if ((tok == TOK_LSTR && 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
              (t1->t & VT_BTYPE) == VT_SHORT && (t1->t & VT_UNSIGNED)
 #else
              (t1->t & VT_BTYPE) == VT_INT
@@ -8172,7 +8172,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 	    len = 0;
             cstr_reset(&initstr);
             if (size1 != (tok == TOK_STR ? 1 : sizeof(nwchar_t)))
-              tcc_error("unhandled string literal merging");
+              brim_error("unhandled string literal merging");
             while (tok == TOK_STR || tok == TOK_LSTR) {
                 if (initstr.size)
                   initstr.size -= size1;
@@ -8199,7 +8199,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
                 if (len < nb)
                     nb = len;
                 if (len > nb)
-                  tcc_warning("initializer-string for array is too long");
+                  brim_warning("initializer-string for array is too long");
                 /* in order to go faster for common case (char
                    string in global variable, we handle it
                    specifically */
@@ -8356,8 +8356,8 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
     Sym *flexible_array;
     Sym *sym = NULL;
     int saved_nocode_wanted = nocode_wanted;
-#ifdef CONFIG_TCC_BCHECK
-    int bcheck = tcc_state->do_bounds_check && !NODATA_WANTED;
+#ifdef CONFIG_BRIM_BCHECK
+    int bcheck = brim_state->do_bounds_check && !NODATA_WANTED;
 #endif
     init_params p = {0};
 
@@ -8387,7 +8387,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         // error out except for top-level incomplete arrays
         // (arrays of incomplete types are handled in array parsing)
         if (!(type->t & VT_ARRAY))
-            tcc_error("initialization of incomplete type");
+            brim_error("initialization of incomplete type");
         /* If the base type itself was an array type of unspecified
            size (like in 'typedef int arr[]; arr x = {1};') then
            we will overwrite the unknown size by the real one for
@@ -8438,7 +8438,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         size = type_size(type, &align);
         if (size < 0)
     err_size:
-            tcc_error("unknown type size");
+            brim_error("unknown type size");
 
         /* If there's a flex member and it was used in the initializer
            adjust size.  */
@@ -8461,7 +8461,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 
     if ((r & VT_VALMASK) == VT_LOCAL) {
         sec = NULL;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (bcheck && v) {
             /* add padding between stack variables for bound checking */
             loc -= align;
@@ -8470,7 +8470,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         loc = (loc - size) & -align;
         addr = loc;
         p.local_offset = addr + size;
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (bcheck && v) {
             /* add padding between stack variables for bound checking */
             loc -= align;
@@ -8478,7 +8478,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 #endif
         if (v) {
             /* local variable */
-#ifdef CONFIG_TCC_ASM
+#ifdef CONFIG_BRIM_ASM
 	    if (ad->asm_label) {
 		int reg = asm_parse_regvar(ad->asm_label);
 		if (reg >= 0)
@@ -8512,7 +8512,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         sec = ad->section;
         if (!sec) {
             if (type->t & VT_TLS) {
-                sec = find_section(tcc_state, has_init ? ".tdata" : ".tbss");
+                sec = find_section(brim_state, has_init ? ".tdata" : ".tbss");
                 sec->sh_flags = SHF_ALLOC | SHF_WRITE | SHF_TLS;
                 sec->sh_type = has_init ? SHT_PROGBITS : SHT_NOBITS;
             } else if (is_const) {
@@ -8520,8 +8520,8 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             } else if (has_init) {
 		sec = data_section;
                 /*if (g_debug & 4)
-                    tcc_warning("rw data: %s", get_tok_str(v, 0));*/
-            } else if (tcc_state->nocommon)
+                    brim_warning("rw data: %s", get_tok_str(v, 0));*/
+            } else if (brim_state->nocommon)
                 sec = bss_section;
         } else if (ad->new_section) {
             /* XXX: DWIM logic: set section flags according to first usage */
@@ -8541,7 +8541,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             }
         }
 
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         if (bcheck)
             size = size + 1; /* add padding */
 #endif
@@ -8566,7 +8566,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 	    vtop->r |= r;
         }
 
-#ifdef CONFIG_TCC_BCHECK
+#ifdef CONFIG_BRIM_BCHECK
         /* handles bounds now because the symbol must be defined
            before for the relocation */
         if (bcheck) {
@@ -8585,7 +8585,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         int a;
 
         if (has_init)
-            tcc_error("variable length array cannot be initialized");
+            brim_error("variable length array cannot be initialized");
 
         if (NODATA_WANTED)
             goto no_alloc;
@@ -8602,7 +8602,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 
         vpush_type_size(type, &a);
         gen_vla_alloc(type, a);
-#if defined TCC_TARGET_PE && defined TCC_TARGET_X86_64
+#if defined BRIM_TARGET_PE && defined BRIM_TARGET_X86_64
         /* on _WIN64, because of the function args scratch area, the
            result of alloca differs from RSP and is returned in RAX.  */
         gen_vla_result(addr), addr = (loc -= PTR_SIZE);
@@ -8721,12 +8721,12 @@ static void gen_function(Sym *sym)
     put_extern_sym(sym, cur_text_section, ind, 0);
 
     if (sym->type.ref->f.func_ctor)
-        add_array (tcc_state, ".init_array", sym->c);
+        add_array (brim_state, ".init_array", sym->c);
     if (sym->type.ref->f.func_dtor)
-        add_array (tcc_state, ".fini_array", sym->c);
+        add_array (brim_state, ".fini_array", sym->c);
 
     /* put debug symbol */
-    tcc_debug_funcstart(tcc_state, sym);
+    brim_debug_funcstart(brim_state, sym);
 
     /* push a dummy symbol to enable local sym storage */
     sym_push2(&local_stack, SYM_FIELD, 0, 0);
@@ -8739,17 +8739,17 @@ static void gen_function(Sym *sym)
     nb_temp_local_vars = 0;
 
     gfunc_prolog(sym);
-    tcc_debug_prolog_epilog(tcc_state, 0);
+    brim_debug_prolog_epilog(brim_state, 0);
     func_vla_arg(sym);
     block(0);
     gsym(rsym);
     nocode_wanted = 0;
-    tcc_debug_end_scope(NULL, !func_var);
-    tcc_debug_prolog_epilog(tcc_state, 1);
+    brim_debug_end_scope(NULL, !func_var);
+    brim_debug_prolog_epilog(brim_state, 1);
     gfunc_epilog();
 
     /* end of function */
-    tcc_debug_funcend(tcc_state, ind - func_ind);
+    brim_debug_funcend(brim_state, ind - func_ind);
 
     /* patch symbol size */
     elfsym(sym)->st_size = ind - func_ind;
@@ -8774,13 +8774,13 @@ static void gen_function(Sym *sym)
     next();
 }
 
-static void gen_inline_functions(TCCState *s)
+static void gen_inline_functions(BRIMState *s)
 {
     Sym *sym;
     int inline_generated, i;
     struct InlineFunc *fn;
 
-    tcc_open_bf(s, ":inline:", 0);
+    brim_open_bf(s, ":inline:", 0);
     /* iterate while inline function are referenced */
     do {
         inline_generated = 0;
@@ -8791,7 +8791,7 @@ static void gen_inline_functions(TCCState *s)
                 /* the function was used or forced (and then not internal):
                    generate its code and convert it to a normal function */
                 fn->sym = NULL;
-                tccpp_putfile(fn->filename);
+                brimpp_putfile(fn->filename);
                 begin_macro(fn->func_str, 1);
                 next();
                 cur_text_section = text_section;
@@ -8802,10 +8802,10 @@ static void gen_inline_functions(TCCState *s)
             }
         }
     } while (inline_generated);
-    tcc_close();
+    brim_close();
 }
 
-static void free_inline_functions(TCCState *s)
+static void free_inline_functions(BRIMState *s)
 {
     int i;
     /* free tokens of unused inline functions */
@@ -8832,20 +8832,20 @@ static void do_Static_assert(void)
     }
     skip(')');
     if (c == 0)
-        tcc_error("%s", msg);
+        brim_error("%s", msg);
     skip(';');
 }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
 static void pe_check_linkage(CType *type, AttributeDef *ad)
 {
     if (!ad->a.dllimport && !ad->a.dllexport)
         return;
     if (type->t & VT_STATIC)
-        tcc_error("cannot have dll linkage with static");
+        brim_error("cannot have dll linkage with static");
     if (type->t & VT_TYPEDEF) {
         const char *m = ad->a.dllimport ? "im" : "ex";
-        tcc_warning("'dll%sport' attribute ignored for typedef", m);
+        brim_warning("'dll%sport' attribute ignored for typedef", m);
         ad->a.dllimport = 0;
         ad->a.dllexport = 0;
     } else if (ad->a.dllimport) {
@@ -8909,7 +8909,7 @@ static int decl(int l)
             else if (IS_ENUM(btype.t))
                 ; /* enum decl */
             else
-                tcc_warning("useless type defines no instances");
+                brim_warning("useless type defines no instances");
             if (l == VT_JMP)
                 return 1;
             next();
@@ -8923,7 +8923,7 @@ static int decl(int l)
             /*ptype("decl", &type, v);*/
             if ((type.t & VT_BTYPE) == VT_FUNC) {
                 if ((type.t & VT_STATIC) && (l != VT_CONST))
-                    tcc_error("function without file scope cannot be static");
+                    brim_error("function without file scope cannot be static");
                 /* if old style function prototype, we accept a
                    declaration list */
                 sym = type.ref;
@@ -8938,14 +8938,14 @@ static int decl(int l)
                        don't generate multiple global defs, even if extern
                        inline, i.e. GNU inline semantics for those.  Rewrite
                        them into static inline.  */
-                    if (tcc_state->gnu89_inline || sym->f.func_alwinl)
+                    if (brim_state->gnu89_inline || sym->f.func_alwinl)
                         type.t = (type.t & ~VT_EXTERN) | VT_STATIC;
                     else
                         type.t &= ~VT_INLINE; /* always compile otherwise */
                 }
 
             } else if (oldint) {
-                tcc_warning("type defaults to int");
+                brim_warning("type defaults to int");
             }
 
             if (gnu_ext && (tok == TOK_ASM1 || tok == TOK_ASM2 || tok == TOK_ASM3)) {
@@ -8960,12 +8960,12 @@ static int decl(int l)
             #endif
             }
 
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
             pe_check_linkage(&type, &ad);
 #endif
             if (tok == '{') {
                 if (l != VT_CONST)
-                    tcc_error("cannot use local functions");
+                    brim_error("cannot use local functions");
                 if ((type.t & VT_BTYPE) != VT_FUNC)
                     expect("function definition");
 
@@ -8991,11 +8991,11 @@ static int decl(int l)
                    the compilation unit only if they are used */
                 if (sym->type.t & VT_INLINE) {
                     struct InlineFunc *fn;
-                    fn = tcc_malloc(sizeof *fn + strlen(file->filename));
+                    fn = brim_malloc(sizeof *fn + strlen(file->filename));
                     strcpy(fn->filename, file->filename);
                     fn->sym = sym;
-                    dynarray_add(&tcc_state->inline_fns,
-				 &tcc_state->nb_inline_fns, fn);
+                    dynarray_add(&brim_state->inline_fns,
+				 &brim_state->nb_inline_fns, fn);
                     skip_or_save_block(&fn->func_str);
                 } else {
                     /* compute text section */
@@ -9004,7 +9004,7 @@ static int decl(int l)
                         cur_text_section = ad.section;
                         if (ad.new_section)
                             ad.section->sh_flags = text_section->sh_flags;
-                        //tcc_warning("attr.section %s %04x", cur_text_section->name,  cur_text_section->sh_flags);
+                        //brim_warning("attr.section %s %04x", cur_text_section->name,  cur_text_section->sh_flags);
                     }
                     gen_function(sym);
                 }
@@ -9016,14 +9016,14 @@ static int decl(int l)
 		    for (sym = func_vt.ref->next; sym; sym = sym->next)
 			if ((sym->v & ~SYM_FIELD) == v)
 			    goto found;
-		    tcc_error("declaration for parameter '%s' but no such parameter",
+		    brim_error("declaration for parameter '%s' but no such parameter",
 			      get_tok_str(v, NULL));
                 found:
 		    if (type.t & VT_STORAGE) /* 'register' is okay */
-		        tcc_error("storage class specified for '%s'",
+		        brim_error("storage class specified for '%s'",
 				  get_tok_str(v, NULL));
 		    if (!(sym->type.t & VT_EXTERN))
-		        tcc_error("redefinition of parameter '%s'",
+		        brim_error("redefinition of parameter '%s'",
 				  get_tok_str(v, NULL));
 		    convert_parameter_type(&type);
 		    sym->type = type;
@@ -9034,7 +9034,7 @@ static int decl(int l)
                     if (sym && sym->sym_scope == local_scope) {
                         if (!is_compatible_types(&sym->type, &type)
                             || !(sym->type.t & VT_TYPEDEF))
-                            tcc_error("incompatible redefinition of '%s'",
+                            brim_error("incompatible redefinition of '%s'",
                                 get_tok_str(v, NULL));
                         sym->type = type;
                     } else {
@@ -9044,10 +9044,10 @@ static int decl(int l)
                     if ((type.t & VT_BTYPE) == VT_FUNC)
                       merge_funcattr(&sym->type.ref->f, &ad.f);
                     if (debug_modes)
-                        tcc_debug_typedef (tcc_state, sym);
+                        brim_debug_typedef (brim_state, sym);
 		} else if ((type.t & VT_BTYPE) == VT_VOID
 			   && !(type.t & VT_EXTERN)) {
-		    tcc_error("declaration of void object");
+		    brim_error("declaration of void object");
                 } else {
                     r = 0;
                     if ((type.t & VT_BTYPE) == VT_FUNC) {
@@ -9094,7 +9094,7 @@ static int decl(int l)
                            the aliases until the end of the compile unit.  */
                         esym = elfsym(sym_find(ad.alias_target));
                         if (!esym)
-                            tcc_error("unsupported forward __alias__ attribute");
+                            brim_error("unsupported forward __alias__ attribute");
                         put_extern_sym2(sym_find(v), esym->st_shndx,
                                         esym->st_value, esym->st_size, 1);
                     }

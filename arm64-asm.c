@@ -1,6 +1,6 @@
 /*************************************************************/
 /*
- *  ARM64 (AArch64) assembler for TCC
+ *  ARM64 (AArch64) assembler for BRIM
  *
  *  Based on ARM64 Architecture Reference Manual
  *  Supports AArch64 assembler parsing and extended inline asm
@@ -9,7 +9,7 @@
 
 #ifdef TARGET_DEFS_ONLY
 
-#define CONFIG_TCC_ASM
+#define CONFIG_BRIM_ASM
 /* 32 general purpose + 32 SIMD/FP registers */
 #define NB_ASM_REGS 64
 
@@ -22,7 +22,7 @@ ST_FUNC void gen_le32(int c);
 /*************************************************************/
 
 #define USING_GLOBALS
-#include "tcc.h"
+#include "brim.h"
 
 /* Register type flags */
 #define REG_X     0x01  /* 64-bit general purpose */
@@ -107,7 +107,7 @@ enum {
 };
 
 /* Forward declaration */
-static void parse_addr_operand(TCCState *s1, Operand *op);
+static void parse_addr_operand(BRIMState *s1, Operand *op);
 
 /* XXX: make it faster ? */
 ST_FUNC void g(int c)
@@ -270,7 +270,7 @@ static int arm64_parse_regvar(int t)
 }
 
 /* Parse a single operand */
-static void parse_operand(TCCState *s1, Operand *op)
+static void parse_operand(BRIMState *s1, Operand *op)
 {
     int reg;
 
@@ -314,7 +314,7 @@ static void parse_operand(TCCState *s1, Operand *op)
         asm_expr(s1, &op->e);
         op->type = OP_IM;
     } else if (tok >= TOK_IDENT) {
-        tcc_error("invalid operand '%s'", get_tok_str(tok, &tokc));
+        brim_error("invalid operand '%s'", get_tok_str(tok, &tokc));
         op->type = OP_IM;
     } else {
         asm_expr(s1, &op->e);
@@ -323,7 +323,7 @@ static void parse_operand(TCCState *s1, Operand *op)
 }
 
 /* Parse a symbolic/immediate expression operand used by branch instructions. */
-static void parse_expr_operand(TCCState *s1, Operand *op)
+static void parse_expr_operand(BRIMState *s1, Operand *op)
 {
     op->type = OP_IM;
     op->reg = -1;
@@ -339,7 +339,7 @@ static void parse_expr_operand(TCCState *s1, Operand *op)
 }
 
 /* Parse address operand in brackets [xn, ...] */
-static void parse_addr_operand(TCCState *s1, Operand *op)
+static void parse_addr_operand(BRIMState *s1, Operand *op)
 {
     int reg;
 
@@ -354,7 +354,7 @@ static void parse_addr_operand(TCCState *s1, Operand *op)
     skip('[');
     reg = arm64_parse_asm_reg(tok);
     if (reg < 0 || reg >= 32) {
-        tcc_error("invalid register in address operand");
+        brim_error("invalid register in address operand");
         return;
     }
     op->reg = reg;
@@ -424,7 +424,7 @@ static void gen_add_imm(int rd, int rn, uint32_t imm, int is_64bit, int setflags
         instr |= ARM64_SH(1);
         imm12 = imm >> 12;
     } else {
-        tcc_error("add immediate out of range");
+        brim_error("add immediate out of range");
         return;
     }
 
@@ -449,7 +449,7 @@ static void gen_sub_imm(int rd, int rn, uint32_t imm, int is_64bit, int setflags
         instr |= ARM64_SH(1);
         imm12 = imm >> 12;
     } else {
-        tcc_error("sub immediate out of range");
+        brim_error("sub immediate out of range");
         return;
     }
 
@@ -512,8 +512,8 @@ static void gen_ldst_imm(uint32_t base_opcode, int rt, int rn,
     }
 
     if (offset & ((1 << size_log2) - 1))
-        tcc_error("invalid load/store offset");
-    tcc_error("load/store offset out of range");
+        brim_error("invalid load/store offset");
+    brim_error("load/store offset out of range");
 }
 
 /* Generate STP/LDP (signed immediate) */
@@ -524,10 +524,10 @@ static void gen_ldst_pair(uint32_t base_opcode, int rt, int rt2, int rn,
     uint32_t instr = base_opcode;
 
     if (offset & ((1 << size_log2) - 1))
-        tcc_error("invalid pair load/store offset");
+        brim_error("invalid pair load/store offset");
     imm7 = offset >> size_log2;
     if (imm7 < -64 || imm7 > 63)
-        tcc_error("pair load/store offset out of range");
+        brim_error("pair load/store offset out of range");
 
     instr |= ARM64_IMM7(imm7);
     instr |= ARM64_RT2(rt2);
@@ -706,7 +706,7 @@ static void gen_logical_imm(uint32_t opcode, int rd, int rn,
 
     enc = arm64_asm_encode_bimm64(val);
     if (enc < 0) {
-        tcc_error("logical immediate out of range");
+        brim_error("logical immediate out of range");
         return;
     }
 
@@ -760,7 +760,7 @@ static inline int constraint_priority(const char *str)
                 pr = 4;
                 break;
             }
-            tcc_warning("unknown constraint '%c'", c);
+            brim_warning("unknown constraint '%c'", c);
             pr = 0;
             break;
         case 'I':
@@ -779,7 +779,7 @@ static inline int constraint_priority(const char *str)
             pr = 8;
             break;
         default:
-            tcc_warning("unknown constraint '%c'", c);
+            brim_warning("unknown constraint '%c'", c);
             pr = 0;
             break;
         }
@@ -869,7 +869,7 @@ static int arm64_memory_is_pair_suitable(const SValue *sv)
 
 static int arm64_int_reg_is_allocatable(int reg)
 {
-#ifdef TCC_TARGET_PE
+#ifdef BRIM_TARGET_PE
     return reg >= TREG_X0 && reg <= TREG_X17;
 #else
     return reg >= TREG_X0 && reg <= TREG_X30;
@@ -924,7 +924,7 @@ static void arm64_load_memory_operand_base(int reg, SValue *sv)
     } else if (rval == VT_CONST || rval == VT_LOCAL) {
         base.r &= ~VT_LVAL;
     } else {
-        tcc_internal_error("unsupported ARM64 memory operand base");
+        brim_internal_error("unsupported ARM64 memory operand base");
     }
     load(reg, &base);
 }
@@ -960,7 +960,7 @@ static void gen_mrs(int rt, int sysreg)
             instr = ARM64_MRS_FPSR;
             break;
         default:
-            tcc_error("unsupported system register");
+            brim_error("unsupported system register");
             return;
     }
     emit_instr32(instr | ARM64_RD(rt));
@@ -978,7 +978,7 @@ static void gen_msr(int rt, int sysreg)
             instr = ARM64_MSR_FPSR;
             break;
         default:
-            tcc_error("unsupported system register");
+            brim_error("unsupported system register");
             return;
     }
     emit_instr32(instr | ARM64_RD(rt));
@@ -1001,7 +1001,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
         switch (shift_type) {
             case 0: /* LSL - UBFM alias */
                 if (rm_or_imm < 0 || rm_or_imm >= width) {
-                    tcc_error("shift immediate out of range");
+                    brim_error("shift immediate out of range");
                     return;
                 }
                 instr = is_64bit ? ARM64_LSL_IMM : ARM64_LSR_IMM_32;
@@ -1010,7 +1010,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
                 break;
             case 1: /* LSR - UBFM alias: immr = shift, imms = width - 1 */
                 if (rm_or_imm < 0 || rm_or_imm >= width) {
-                    tcc_error("shift immediate out of range");
+                    brim_error("shift immediate out of range");
                     return;
                 }
                 instr = is_64bit ? ARM64_LSL_IMM : ARM64_LSR_IMM_32;
@@ -1019,7 +1019,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
                 break;
             case 2: /* ASR - SBFM alias: immr = shift, imms = width - 1 */
                 if (rm_or_imm < 0 || rm_or_imm >= width) {
-                    tcc_error("shift immediate out of range");
+                    brim_error("shift immediate out of range");
                     return;
                 }
                 instr = is_64bit ? ARM64_ASR_IMM : (ARM64_ASR_IMM & ~(1U << 31));
@@ -1028,7 +1028,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
                 break;
             case 3: /* ROR - EXTR alias: Rm = source, Rn = source, imms = shift */
                 if (rm_or_imm < 0 || rm_or_imm >= width) {
-                    tcc_error("shift immediate out of range");
+                    brim_error("shift immediate out of range");
                     return;
                 }
                 instr = is_64bit ? ARM64_EXTR64 : ARM64_EXTR;
@@ -1039,7 +1039,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
                 emit_instr32(instr);
                 return;
             default:
-                tcc_error("unknown shift type");
+                brim_error("unknown shift type");
                 return;
         }
         instr |= ARM64_RN(rn);
@@ -1060,7 +1060,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
                 instr = ARM64_ROR_REG;
                 break;
             default:
-                tcc_error("unknown shift type");
+                brim_error("unknown shift type");
                 return;
         }
         if (is_64bit)
@@ -1073,7 +1073,7 @@ static void gen_shift(int rd, int rn, int rm_or_imm, int shift_type, int is_imm,
 }
 
 /* Handle shift instructions */
-static void asm_shift(TCCState *s1, int token)
+static void asm_shift(BRIMState *s1, int token)
 {
     Operand op1, op2, op3;
     int rd, rn, shift_amount;
@@ -1094,7 +1094,7 @@ static void asm_shift(TCCState *s1, int token)
             shift_type = 3;
             break;
         default:
-            tcc_error("unknown shift instruction");
+            brim_error("unknown shift instruction");
             return;
     }
 
@@ -1103,11 +1103,11 @@ static void asm_shift(TCCState *s1, int token)
     parse_operand(s1, &op2);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (!(op2.type & OP_REG)) {
-        tcc_error("expected register in second operand");
+        brim_error("expected register in second operand");
         return;
     }
 
@@ -1119,12 +1119,12 @@ static void asm_shift(TCCState *s1, int token)
         parse_operand(s1, &op3);
         is_64bit = (op1.reg_type & REG_X);
         if (is_64bit != !!(op2.reg_type & REG_X)) {
-            tcc_error("mismatched register widths");
+            brim_error("mismatched register widths");
             return;
         }
         if (op3.type & OP_REG) {
             if (is_64bit != !!(op3.reg_type & REG_X)) {
-                tcc_error("mismatched register widths");
+                brim_error("mismatched register widths");
                 return;
             }
             gen_shift(rd, rn, op3.reg, shift_type, 0, is_64bit);
@@ -1132,10 +1132,10 @@ static void asm_shift(TCCState *s1, int token)
             shift_amount = op3.e.v;
             gen_shift(rd, rn, shift_amount, shift_type, 1, is_64bit);
         } else {
-            tcc_error("shift requires immediate or register operand");
+            brim_error("shift requires immediate or register operand");
         }
     } else {
-        tcc_error("shift requires immediate or register operand");
+        brim_error("shift requires immediate or register operand");
         return;
     }
 }
@@ -1156,7 +1156,7 @@ static void gen_barrier(int barrier_type, int option)
             instr = ARM64_DMB;
             break;
         default:
-            tcc_error("unknown barrier type");
+            brim_error("unknown barrier type");
             return;
     }
     instr |= ARM64_ISB_OPTION(option);
@@ -1164,7 +1164,7 @@ static void gen_barrier(int barrier_type, int option)
 }
 
 /* Handle barrier instructions */
-static void asm_barrier(TCCState *s1, int token)
+static void asm_barrier(BRIMState *s1, int token)
 {
     int barrier_type, option;
     Operand op;
@@ -1180,7 +1180,7 @@ static void asm_barrier(TCCState *s1, int token)
             barrier_type = 2;
             break;
         default:
-            tcc_error("unknown barrier instruction");
+            brim_error("unknown barrier instruction");
             return;
     }
 
@@ -1195,11 +1195,11 @@ static void asm_barrier(TCCState *s1, int token)
         } else {
             parse_operand(s1, &op);
             if (!(op.type & OP_IM) || op.e.sym) {
-                tcc_error("barrier option must be an immediate or scope name");
+                brim_error("barrier option must be an immediate or scope name");
                 return;
             }
             if (op.e.v > 0xF) {
-                tcc_error("barrier option out of range");
+                brim_error("barrier option out of range");
                 return;
             }
             option = op.e.v;
@@ -1232,7 +1232,7 @@ static void gen_mov_imm(int rd, uint64_t imm, int is_64bit)
 }
 
 /* Handle mov instruction */
-static void asm_mov(TCCState *s1)
+static void asm_mov(BRIMState *s1)
 {
     Operand op1, op2;
     int rd, rn;
@@ -1247,7 +1247,7 @@ static void asm_mov(TCCState *s1)
     if (op2.type & OP_IM) {
         /* Handle immediate: mov x0, #123 */
         if (operand_is_sp(&op1)) {
-            tcc_error("cannot move an immediate into sp");
+            brim_error("cannot move an immediate into sp");
             return;
         }
         gen_mov_imm(rd, op2.e.v, is_64bit);
@@ -1259,12 +1259,12 @@ static void asm_mov(TCCState *s1)
         else
             gen_mov_reg(rd, rn, is_64bit);
     } else {
-        tcc_error("invalid operand for mov");
+        brim_error("invalid operand for mov");
     }
 }
 
 /* Handle data processing instructions */
-static void asm_data_proc(TCCState *s1, int token)
+static void asm_data_proc(BRIMState *s1, int token)
 {
     Operand op1, op2, op3;
     int rd, rn, rm;
@@ -1294,7 +1294,7 @@ static void asm_data_proc(TCCState *s1, int token)
             opcode = ARM64_MUL_REG;
             break;
         default:
-            tcc_error("unsupported data processing instruction");
+            brim_error("unsupported data processing instruction");
             return;
     }
 
@@ -1303,11 +1303,11 @@ static void asm_data_proc(TCCState *s1, int token)
     parse_operand(s1, &op2);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (!(op2.type & OP_REG)) {
-        tcc_error("expected register in second operand");
+        brim_error("expected register in second operand");
         return;
     }
 
@@ -1319,7 +1319,7 @@ static void asm_data_proc(TCCState *s1, int token)
         parse_operand(s1, &op3);
         is_64bit = (op1.reg_type & REG_X);
         if (is_64bit != !!(op2.reg_type & REG_X)) {
-            tcc_error("mismatched register widths");
+            brim_error("mismatched register widths");
             return;
         }
         if (op3.type & OP_IM) {
@@ -1338,28 +1338,28 @@ static void asm_data_proc(TCCState *s1, int token)
             else if (token == TOK_ASM_eor)
                 gen_logical_imm(ARM64_EOR_IMM, rd, rn, op3.e.v, is_64bit);
             else
-                tcc_error("immediate operand not valid for this instruction");
+                brim_error("immediate operand not valid for this instruction");
         } else {
             if (!(op3.type & OP_REG)) {
-                tcc_error("expected register in third operand");
+                brim_error("expected register in third operand");
                 return;
             }
             rm = op3.reg;
             if (is_64bit != !!(op2.reg_type & REG_X) || is_64bit != !!(op3.reg_type & REG_X)) {
-                tcc_error("mismatched register widths");
+                brim_error("mismatched register widths");
                 return;
             }
             gen_dp_reg(opcode, rd, rn, rm, is_64bit);
         }
     } else if (op2.type & OP_IM) {
-        tcc_error("missing source register for immediate form");
+        brim_error("missing source register for immediate form");
     } else {
-        tcc_error("missing third operand");
+        brim_error("missing third operand");
     }
 }
 
 /* Handle load/store instructions */
-static void asm_ldst(TCCState *s1, int token)
+static void asm_ldst(BRIMState *s1, int token)
 {
     Operand op1, op2;
     int rt, rn;
@@ -1372,11 +1372,11 @@ static void asm_ldst(TCCState *s1, int token)
     parse_operand(s1, &op2);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (op2.type != OP_ADDR) {
-        tcc_error("expected address operand in second operand");
+        brim_error("expected address operand in second operand");
         return;
     }
 
@@ -1396,7 +1396,7 @@ static void asm_ldst(TCCState *s1, int token)
                 base_opcode = ARM64_LDR_D;
                 size_log2 = 3;
             } else {
-                tcc_error("ldr requires a w, x, or d register");
+                brim_error("ldr requires a w, x, or d register");
                 return;
             }
             break;
@@ -1419,7 +1419,7 @@ static void asm_ldst(TCCState *s1, int token)
                 base_opcode = ARM64_STR_D;
                 size_log2 = 3;
             } else {
-                tcc_error("str requires a w, x, or d register");
+                brim_error("str requires a w, x, or d register");
                 return;
             }
             break;
@@ -1432,16 +1432,16 @@ static void asm_ldst(TCCState *s1, int token)
             size_log2 = 1;
             break;
         default:
-            tcc_error("unsupported load/store instruction");
+            brim_error("unsupported load/store instruction");
             return;
     }
 
     if (op2.addr_mode != ADDR_OFF)
-        tcc_error("only offset addressing is implemented for ldr/str");
+        brim_error("only offset addressing is implemented for ldr/str");
     gen_ldst_imm(base_opcode, rt, rn, offset, size_log2);
 }
 
-static void asm_ldst_pair(TCCState *s1, int token)
+static void asm_ldst_pair(BRIMState *s1, int token)
 {
     Operand op1, op2, op3;
     uint32_t base_opcode;
@@ -1456,15 +1456,15 @@ static void asm_ldst_pair(TCCState *s1, int token)
     parse_operand(s1, &op3);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (!(op2.type & OP_REG)) {
-        tcc_error("expected register in second operand");
+        brim_error("expected register in second operand");
         return;
     }
     if (!(op3.type & OP_ADDR))
-        tcc_error("pair load/store requires an address operand");
+        brim_error("pair load/store requires an address operand");
 
     if ((op1.reg_type & REG_X) && (op2.reg_type & REG_X)) {
         if (token == TOK_ASM_stp) {
@@ -1487,14 +1487,14 @@ static void asm_ldst_pair(TCCState *s1, int token)
                           ARM64_LDP_D;
         }
     } else {
-        tcc_error("stp/ldp requires matching x or d registers");
+        brim_error("stp/ldp requires matching x or d registers");
         return;
     }
 
     gen_ldst_pair(base_opcode, op1.reg, op2.reg, op3.reg, op3.e.v, size_log2);
 }
 
-static void asm_ldst_excl(TCCState *s1, int token) {
+static void asm_ldst_excl(BRIMState *s1, int token) {
     Operand status, op1, op2;
     int rs = 0, rt, rn;
     int32_t offset = 0;
@@ -1512,7 +1512,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             parse_operand(s1, &status);
             if (tok == ',') next();
             if (!(status.type & OP_REG) || !(status.reg_type & REG_W)) {
-                tcc_error("expected w register in first operand");
+                brim_error("expected w register in first operand");
                 return;
             }
             break;
@@ -1523,13 +1523,13 @@ static void asm_ldst_excl(TCCState *s1, int token) {
     parse_operand(s1, &op2);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error(arity == 2 ?
+        brim_error(arity == 2 ?
             "expected register in first operand" :
             "expected register in second operand");
         return;
     }
     if (op2.type != OP_ADDR) {
-        tcc_error(arity == 2 ?
+        brim_error(arity == 2 ?
             "expected address operand in second operand" :
             "expected address operand in third operand");
         return;
@@ -1541,7 +1541,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
     offset = op2.e.v;
 
     if (offset != 0) {
-        tcc_error("immediate offset to exclusive load/store must be 0");
+        brim_error("immediate offset to exclusive load/store must be 0");
         return;
     }
 
@@ -1555,7 +1555,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
         case TOK_ASM_stlxrb:
         case TOK_ASM_stlxrh:
             if (!(op1.reg_type & REG_W)) {
-                tcc_error("%s requires a w register", get_tok_str(token, NULL));
+                brim_error("%s requires a w register", get_tok_str(token, NULL));
                 return;
             }
             break;
@@ -1568,7 +1568,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             } else if (op1.reg_type & REG_W) {
                 base_opcode = ARM64_LDXR_W;
             } else {
-                tcc_error("ldxr requires a w or x register");
+                brim_error("ldxr requires a w or x register");
                 return;
             }
             break;
@@ -1584,7 +1584,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             } else if (op1.reg_type & REG_W) {
                 base_opcode = ARM64_LDAXR_W;
             } else {
-                tcc_error("ldaxr requires a w or x register");
+                brim_error("ldaxr requires a w or x register");
                 return;
             }
             break;
@@ -1600,7 +1600,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             } else if (op1.reg_type & REG_W) {
                 base_opcode = ARM64_STXR_W;
             } else {
-                tcc_error("stxr requires a w or x register");
+                brim_error("stxr requires a w or x register");
                 return;
             }
             break;
@@ -1616,7 +1616,7 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             } else if (op1.reg_type & REG_W) {
                 base_opcode = ARM64_STLXR_W;
             } else {
-                tcc_error("stxr requires a w or x register");
+                brim_error("stxr requires a w or x register");
                 return;
             }
             break;
@@ -1627,14 +1627,14 @@ static void asm_ldst_excl(TCCState *s1, int token) {
             base_opcode = ARM64_STLXR_H;
             break;
         default:
-            tcc_error("unsupported exclusive load/store instruction");
+            brim_error("unsupported exclusive load/store instruction");
             return;
     }
 
     gen_ldst_excl(base_opcode, rs, rt, rn);
 }
 
-static void asm_sysreg(TCCState *s1, int token)
+static void asm_sysreg(BRIMState *s1, int token)
 {
     Operand op;
     int sysreg;
@@ -1645,7 +1645,7 @@ static void asm_sysreg(TCCState *s1, int token)
             next();
         sysreg = parse_sysreg_name(tok);
         if (sysreg < 0)
-            tcc_error("unsupported system register");
+            brim_error("unsupported system register");
         next();
         gen_mrs(op.reg, sysreg);
         return;
@@ -1653,7 +1653,7 @@ static void asm_sysreg(TCCState *s1, int token)
 
     sysreg = parse_sysreg_name(tok);
     if (sysreg < 0)
-        tcc_error("unsupported system register");
+        brim_error("unsupported system register");
     next();
     if (tok == ',')
         next();
@@ -1691,7 +1691,7 @@ static int get_branch_condition(int branch_token)
 }
 
 /* Handle branch instructions */
-static void asm_branch(TCCState *s1, int token)
+static void asm_branch(BRIMState *s1, int token)
 {
     Operand op;
     int cond;
@@ -1731,7 +1731,7 @@ static void asm_branch(TCCState *s1, int token)
                         greloca(cur_text_section, sym, ind - 4, R_AARCH64_CALL26, 0);
                         break;
                     default:
-                        tcc_error("unsupported branch");
+                        brim_error("unsupported branch");
                 }
             }
         } else {
@@ -1749,7 +1749,7 @@ static void asm_branch(TCCState *s1, int token)
                         gen_bl(offset);
                         break;
                     default:
-                        tcc_error("unsupported branch");
+                        brim_error("unsupported branch");
                 }
             }
         }
@@ -1765,13 +1765,13 @@ static void asm_branch(TCCState *s1, int token)
                 gen_ret(op.reg);
                 break;
             default:
-                tcc_error("register branch not valid");
+                brim_error("register branch not valid");
         }
     }
 }
 
 /* Handle CBZ/CBNZ */
-static void asm_cb(TCCState *s1, int token)
+static void asm_cb(BRIMState *s1, int token)
 {
     Operand op1, op2;
     int rt, is_64bit;
@@ -1806,7 +1806,7 @@ static void asm_cb(TCCState *s1, int token)
 }
 
 /* Handle MOVZ/MOVN/MOVK */
-static void asm_move_wide(TCCState *s1, int token)
+static void asm_move_wide(BRIMState *s1, int token)
 {
     Operand op1, op2;
     int rd, is_64bit = 1;
@@ -1818,18 +1818,18 @@ static void asm_move_wide(TCCState *s1, int token)
     parse_operand(s1, &op2);
 
     if (!(op1.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (!(op2.type & OP_IM) || op2.e.sym) {
-        tcc_error("expected immediate in second operand");
+        brim_error("expected immediate in second operand");
         return;
     }
 
     rd = op1.reg;
     is_64bit = (op1.reg_type & REG_X);
     if ((uint64_t)op2.e.v > 0xFFFF) {
-        tcc_error("move wide immediate out of range");
+        brim_error("move wide immediate out of range");
         return;
     }
     imm = op2.e.v;
@@ -1837,14 +1837,14 @@ static void asm_move_wide(TCCState *s1, int token)
     if (tok == ',') {
         next();
         if (tok != TOK_ASM_lsl) {
-            tcc_error("move wide shift must use lsl");
+            brim_error("move wide shift must use lsl");
             return;
         }
             next();
             if (tok == '#') next();
             asm_expr(s1, &op2.e);
         if (op2.e.sym || !is_valid_movw_shift((int)op2.e.v, is_64bit)) {
-            tcc_error("move wide shift out of range");
+            brim_error("move wide shift out of range");
             return;
         }
             shift = (int)op2.e.v / 16;
@@ -1861,12 +1861,12 @@ static void asm_move_wide(TCCState *s1, int token)
             gen_movk(rd, imm, shift, is_64bit);
             break;
         default:
-            tcc_error("unknown move wide instruction");
+            brim_error("unknown move wide instruction");
     }
 }
 
 /* Handle WFE,WFI,SEV,SEVL */
-static void asm_wait(TCCState *s1, int token) {
+static void asm_wait(BRIMState *s1, int token) {
     uint32_t instr;
     switch (token) {
         case TOK_ASM_wfe: instr = ARM64_WFE; break;
@@ -1874,37 +1874,37 @@ static void asm_wait(TCCState *s1, int token) {
         case TOK_ASM_sev: instr = ARM64_SEV; break;
         case TOK_ASM_sevl: instr = ARM64_SEVL; break;
         default:
-            tcc_error("unknown wait instruction");
+            brim_error("unknown wait instruction");
             return;
     }
     emit_instr32(instr);
 }
 
 /* Handle WFET,WFIT */
-static void asm_wait_timeout(TCCState *s1, int token) {
+static void asm_wait_timeout(BRIMState *s1, int token) {
     Operand op;
     uint32_t instr;
     switch (token) {
         case TOK_ASM_wfet: instr = ARM64_WFET; break;
         case TOK_ASM_wfit: instr = ARM64_WFIT; break;
         default:
-            tcc_error("unknown wait instruction");
+            brim_error("unknown wait instruction");
             return;
     }
     parse_operand(s1, &op);
     if (!(op.type & OP_REG)) {
-        tcc_error("expected register in first operand");
+        brim_error("expected register in first operand");
         return;
     }
     if (!(op.reg_type & REG_X)) {
-        tcc_error("%s requires X register", get_tok_str(token, NULL));
+        brim_error("%s requires X register", get_tok_str(token, NULL));
     }
     instr |= ARM64_RD(op.reg);
     emit_instr32(instr);
 }
 
 /* Main assembler opcode dispatcher */
-ST_FUNC void asm_opcode(TCCState *s1, int opcode)
+ST_FUNC void asm_opcode(BRIMState *s1, int opcode)
 {
     switch (opcode) {
         case TOK_ASM_add:
@@ -2023,7 +2023,7 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
             break;
 
         default:
-            tcc_error("ARM64 instruction '%s' not implemented",
+            brim_error("ARM64 instruction '%s' not implemented",
                      get_tok_str(opcode, NULL));
             break;
     }
@@ -2050,7 +2050,7 @@ ST_FUNC void subst_asm_operand(CString *add_str, SValue *sv, int modifier)
             const char *name = get_tok_str(sv->sym->v, NULL);
             if (sv->sym->v >= SYM_FIRST_ANOM)
                 get_asm_sym(tok_alloc(name, strlen(name))->tok, sv->sym);
-            if (tcc_state->leading_underscore)
+            if (brim_state->leading_underscore)
                 cstr_ccat(add_str, '_');
             cstr_cat(add_str, name, -1);
             if ((uint32_t) sv->c.i == 0)
@@ -2073,13 +2073,13 @@ ST_FUNC void subst_asm_operand(CString *add_str, SValue *sv, int modifier)
     } else if (r & VT_LVAL) {
         reg = r & VT_VALMASK;
         if (reg >= VT_CONST)
-            tcc_internal_error("");
+            brim_internal_error("");
         cstr_printf(add_str, "[x%d]", reg);
     } else {
         /* register case */
         reg = r & VT_VALMASK;
         if (reg >= VT_CONST)
-            tcc_internal_error("");
+            brim_internal_error("");
 
         if (ARM64_FREG_BASE <= reg && reg <= ARM64_FREG_LAST) {
             fp_reg = reg - ARM64_FREG_BASE;
@@ -2101,7 +2101,7 @@ ST_FUNC void subst_asm_operand(CString *add_str, SValue *sv, int modifier)
                             fp_reg);
                 return;
             default:
-                tcc_error("invalid operand modifier for SIMD/FP register");
+                brim_error("invalid operand modifier for SIMD/FP register");
                 return;
             }
         }
@@ -2265,10 +2265,10 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
         if (isnum(*str) || *str == '[') {
             k = find_constraint(operands, nb_operands, str, NULL);
             if ((unsigned)k >= i || i < nb_outputs)
-                tcc_error("invalid reference in constraint %d ('%s')", i, str);
+                brim_error("invalid reference in constraint %d ('%s')", i, str);
             op->ref_index = k;
             if (operands[k].input_index >= 0)
-                tcc_error("cannot reference twice the same operand");
+                brim_error("cannot reference twice the same operand");
             operands[k].input_index = i;
             op->priority = 5;
         } else if ((op->vt->r & VT_VALMASK) == VT_LOCAL
@@ -2317,7 +2317,7 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
         }
         if (op->reg >= 0) {
             if (is_reg_allocated(op->reg))
-                tcc_error("asm regvar requests register that's taken already");
+                brim_error("asm regvar requests register that's taken already");
             reg = op->reg;
             goto reg_found;
         }
@@ -2330,7 +2330,7 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
             op->is_rw = 1;
         case '&':
             if (j >= nb_outputs)
-                tcc_error("'%c' modifier can only be applied to outputs", c);
+                brim_error("'%c' modifier can only be applied to outputs", c);
             reg_mask = REG_IN_MASK | REG_OUT_MASK;
             goto try_next;
         case 'r':
@@ -2426,7 +2426,7 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
                 goto try_next;
             break;
         default:
-            tcc_error("asm constraint %d ('%s') could not be satisfied",
+            brim_error("asm constraint %d ('%s') could not be satisfied",
                        j, op->constraint);
             break;
         }
@@ -2455,7 +2455,7 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
                 if (!(regs_allocated[reg] & REG_OUT_MASK))
                     goto reg_found2;
             }
-            tcc_error("could not find free output register for reloading");
+            brim_error("could not find free output register for reloading");
         reg_found2:
             *pout_reg = reg;
             break;
@@ -2475,11 +2475,11 @@ ST_FUNC void asm_clobber(uint8_t *clobber_regs, const char *str)
 
     reg = arm64_parse_regvar(tok_alloc_const(str));
     if (reg == -1)
-        tcc_error("invalid clobber register '%s'", str);
+        brim_error("invalid clobber register '%s'", str);
     clobber_regs[reg] = 1;
 }
 
-/* Parse register variable - this is the ST_FUNC that tcc.h expects */
+/* Parse register variable - this is the ST_FUNC that brim.h expects */
 ST_FUNC int asm_parse_regvar(int t)
 {
     return arm64_parse_regvar(t);

@@ -101,7 +101,7 @@ endif
 139_arm64_errors.test : FLAGS += -dt
 158_const_member_assignment.test : FLAGS += -dt
 156_typeof_unqual.test : FLAGS += -Wall -Werror
-156_typeof_unqual.test : GEN = $(GEN-TCC)
+156_typeof_unqual.test : GEN = $(GEN-BRIM)
 
 GEN-ALWAYS =
 # GEN-ALWAYS += 95_bitfields.expect # does not work
@@ -111,11 +111,11 @@ GEN-ALWAYS =
 
 # this test compiles/links two files:
 104_inline.test : FLAGS += $(subst 104,104+,$1)
-104_inline.test : GEN = $(GEN-TCC)
+104_inline.test : GEN = $(GEN-BRIM)
 
 # this test needs two files, and we want to invoke the linker
 120_alias.test : FLAGS += $(subst 120,120+,$1)
-120_alias.test : GEN = $(GEN-TCC)
+120_alias.test : GEN = $(GEN-BRIM)
 120_alias.test : NORUN = true
 
 # this test needs pthread
@@ -132,16 +132,16 @@ GEN-ALWAYS =
 
 # this test creates two DLLs and an EXE
 113_btdll.test: T1 = \
-    $(TCC) -bt $1 -shared -D DLL=1 -o a1$(DLLSUF) && \
-    $(TCC) -bt $1 -shared -D DLL=2 -o a2$(DLLSUF) && \
-    $(TCC) -bt $1 a1$(DLLSUF) a2$(DLLSUF) -Wl,-rpath=. -o $*.exe && \
+    $(BRIM) -bt $1 -shared -D DLL=1 -o a1$(DLLSUF) && \
+    $(BRIM) -bt $1 -shared -D DLL=2 -o a2$(DLLSUF) && \
+    $(BRIM) -bt $1 a1$(DLLSUF) a2$(DLLSUF) -Wl,-rpath=. -o $*.exe && \
     ./$*.exe
 
 114_bound_signal.test: FLAGS += -b
-114_bound_signal.test: NORUN = true # tcc -run does not support fork and -b and SELINUX
+114_bound_signal.test: NORUN = true # brim -run does not support fork and -b and SELINUX
 115_bound_setjmp.test: FLAGS += -b
 116_bound_setjmp2.test: FLAGS += -b
-117_builtins.test: T1 = ( $(TCC) -run $1 && $(TCC) -b -run $1 )
+117_builtins.test: T1 = ( $(BRIM) -run $1 && $(BRIM) -b -run $1 )
 ifneq ($(CONFIG_bcheck),no)
 121_struct_return.test: FLAGS += -b
 122_vla_reuse.test: FLAGS += -b
@@ -152,31 +152,31 @@ endif
 126_bound_global.test: NORUN = true
 128_run_atexit.test: FLAGS += -dt
 132_bound_test.test: FLAGS += -b
-140_arm64_extasm.test: GEN = $(GEN-TCC)
-141_riscv_asm.test: GEN = $(GEN-TCC)
+140_arm64_extasm.test: GEN = $(GEN-BRIM)
+141_riscv_asm.test: GEN = $(GEN-BRIM)
 
 # TLS needs executable and pthread, not -run
 144_tls.test: FLAGS += -pthread
 144_tls.test: NORUN = true
 
-# Verify that undefined TLS symbols in TCC objects work with the system linker.
+# Verify that undefined TLS symbols in BRIM objects work with the system linker.
 # (note: '$*' is '146_tls_extern' here)
 146_tls_extern.test: T1 = \
-	$(TCC) -c $1 -o $*-main.o && \
-	$(TCC) -c $1 -DDEFS -o $*-defs.o && \
+	$(BRIM) -c $1 -o $*-main.o && \
+	$(BRIM) -c $1 -DDEFS -o $*-defs.o && \
 	$(CC) -no-pie -Wl,-z,noexecstack $*-main.o $*-defs.o -o $*.exe && \
 	./$*.exe
 ifeq (-$(CONFIG_WIN32)-,-yes-)
-146_tls_extern.test : CC=$(TCC)
+146_tls_extern.test : CC=$(BRIM)
 endif
 
 # Check ELF linker symbols
 148_linker_symbols.test: T1 = \
 	for T in 1 2 3 4 5 6; do \
 	  echo; echo "--- TEST $$T ---"; F=$*-$$T; \
-	  $(TCC) $1 -DTEST=$$T+100 -c -fcommon -o $$F.o && \
-	  $(TCC) $1 -DTEST=$$T+200 -shared -o $$F.so -fPIC && \
-	  $(TCC) $1 -DTEST=$$T -Wl,-rpath=. -o $$F.exe $$F.o $$F.so -no-pie && \
+	  $(BRIM) $1 -DTEST=$$T+100 -c -fcommon -o $$F.o && \
+	  $(BRIM) $1 -DTEST=$$T+200 -shared -o $$F.so -fPIC && \
+	  $(BRIM) $1 -DTEST=$$T -Wl,-rpath=. -o $$F.exe $$F.o $$F.so -no-pie && \
 	  ./$$F.exe; \
 	done
 148_linker_symbols.test: GEN=$(T1)
@@ -191,7 +191,7 @@ all test tests2.all: $(filter-out $(SKIP),$(TESTS))
 	@echo Test: $*...
 	@$(call T1,$<) $(T3)
 
-T1 = $(TCC) $(FLAGS) $(T2) $(ARGS)
+T1 = $(BRIM) $(FLAGS) $(T2) $(ARGS)
 T2 = $(if $(NORUN),$1 -o $*.exe && ./$*.exe,-run $1)
 T3 = $(FILTER) >$*.output 2>&1 || true \
      && diff -Nbu $(filter %.expect,$^) $*.output \
@@ -201,7 +201,7 @@ T3 = $(FILTER) >$*.output 2>&1 || true \
 tests2.%+:
 	@$(MAKE) $(call F2,$(call F1,$*)) --no-print-directory
 
-# just run tcc to see the output, e.g. "make tests2.37-"
+# just run brim to see the output, e.g. "make tests2.37-"
 tests2.%-:
 	@$(MAKE) $(call F1,$*) T3= --no-print-directory
 
@@ -218,10 +218,10 @@ F2 = $1 UPDATE="$(patsubst %.test,%.expect,$1)"
 	@$(call GEN,$(SRC)/$*.c) $(FILTER) >$@ 2>&1
 	@rm -f *.exe *.obj *.pdb
 
-# using TCC for .expect if -dt in FLAGS
-GEN = $(if $(filter -dt -bt -b,$(FLAGS)),$(GEN-TCC),$(GEN-CC))
+# using BRIM for .expect if -dt in FLAGS
+GEN = $(if $(filter -dt -bt -b,$(FLAGS)),$(GEN-BRIM),$(GEN-CC))
 GEN-CC = $(CC) -w -std=gnu99 $(FLAGS) $1 -o $*.exe && ./$*.exe $(ARGS)
-GEN-TCC = $(T1)
+GEN-BRIM = $(T1)
 GEN-MSC = $(MS-CC) $1 && ./$*.exe
 MS-CC = cl
 

@@ -16,19 +16,19 @@ ifeq (-$(GCC_MAJOR)-$(findstring $(GCC_MINOR),56789)-,-4--)
  CFLAGS += -D_FORTIFY_SOURCE=0
 endif
 
-LIBTCC = libtcc.a
-LIBTCC1 = libtcc1.a
-LINK_LIBTCC =
+LIBBRIM = libbrim.a
+LIBBRIM1 = libbrim1.a
+LINK_LIBBRIM =
 LIBS =
 CFLAGS += $(CPPFLAGS)
 VPATH = $(TOPSRC)
--LTCC = $(TOP)/$(LIBTCC)
+-LBRIM = $(TOP)/$(LIBBRIM)
 
 ifdef CONFIG_WIN32
  CFG = -win
  ifneq ($(CONFIG_static),yes)
-  LIBTCC = libtcc$(DLLSUF)
-  LIBTCCDEF = libtcc.def
+  LIBBRIM = libbrim$(DLLSUF)
+  LIBBRIMDEF = libbrim.def
  endif
  ifneq ($(CONFIG_debug),yes)
   ifneq ($(CC_NAME),clang)
@@ -45,18 +45,18 @@ else
  ifneq ($(CONFIG_pthread),no)
   LIBS+=-lpthread
  endif
- # make libtcc as static or dynamic library?
+ # make libbrim as static or dynamic library?
  ifeq ($(CONFIG_static),no)
-  LIBTCC=libtcc$(DLLSUF)
+  LIBBRIM=libbrim$(DLLSUF)
   export LD_LIBRARY_PATH := $(CURDIR)/$(TOP)
   ifneq ($(CONFIG_rpath),no)
     ifndef CONFIG_OSX
-      LINK_LIBTCC += -Wl,-rpath,"$(libdir)"
+      LINK_LIBBRIM += -Wl,-rpath,"$(libdir)"
     else
       # macOS doesn't support env-vars libdir out of the box - which we need for
-      # `make test' when libtcc.dylib is used (configure --disable-static), so
+      # `make test' when libbrim.dylib is used (configure --disable-static), so
       # we bake a relative path into the binary. $libdir is used after install.
-      LINK_LIBTCC += -Wl,-rpath,"@executable_path/$(TOP)" -Wl,-rpath,"$(libdir)"
+      LINK_LIBBRIM += -Wl,-rpath,"@executable_path/$(TOP)" -Wl,-rpath,"$(libdir)"
       # -current/compatibility_version must not contain letters.
       MACOS_DYLIB_VERSION := $(firstword $(subst rc, ,$(VERSION)))
       DYLIBVER += -current_version $(MACOS_DYLIB_VERSION)
@@ -67,7 +67,7 @@ else
  NATIVE_TARGET = $(ARCH)
  ifdef CONFIG_OSX
   NATIVE_TARGET = $(ARCH)-osx
-  ifneq ($(CC_NAME),tcc)
+  ifneq ($(CC_NAME),brim)
     LDFLAGS += -flat_namespace
     ifneq (1,$(shell expr $(GCC_MAJOR) ">=" 15))
       LDFLAGS += -undefined warning # depreciated in clang >= 15.0
@@ -77,47 +77,47 @@ else
  endif
 endif
 
-# run local version of tcc with local libraries and includes
-TCCFLAGS-unx = -B$(TOP) -I$(TOPSRC)/include -I$(TOPSRC) -I$(TOP)
-TCCFLAGS-win = -B$(TOPSRC)/win32 -I$(TOPSRC)/include -I$(TOPSRC) -I$(TOP) -L$(TOP)
-TCCFLAGS = $(TCCFLAGS$(CFG))
-TCC_LOCAL = $(TOP)/tcc$(EXESUF)
-TCC = $(TCC_LOCAL) $(TCCFLAGS)
+# run local version of brim with local libraries and includes
+BRIMFLAGS-unx = -B$(TOP) -I$(TOPSRC)/include -I$(TOPSRC) -I$(TOP)
+BRIMFLAGS-win = -B$(TOPSRC)/win32 -I$(TOPSRC)/include -I$(TOPSRC) -I$(TOP) -L$(TOP)
+BRIMFLAGS = $(BRIMFLAGS$(CFG))
+BRIM_LOCAL = $(TOP)/brim$(EXESUF)
+BRIM = $(BRIM_LOCAL) $(BRIMFLAGS)
 
-# run tests with the installed tcc instead
+# run tests with the installed brim instead
 ifdef TESTINSTALL
-  TCC_LOCAL = $(bindir)/tcc
-  TCCFLAGS-unx = -I$(TOP)
-  TCCFLAGS-win = -B$(bindir) -I$(TOP)
-  -LTCC = $(libdir)/$(LIBTCC) $(LINK_LIBTCC)
+  BRIM_LOCAL = $(bindir)/brim
+  BRIMFLAGS-unx = -I$(TOP)
+  BRIMFLAGS-win = -B$(bindir) -I$(TOP)
+  -LBRIM = $(libdir)/$(LIBBRIM) $(LINK_LIBBRIM)
 endif
 
-CFLAGS_P = $(CFLAGS) -pg -static -DCONFIG_TCC_STATIC -DTCC_PROFILE
+CFLAGS_P = $(CFLAGS) -pg -static -DCONFIG_BRIM_STATIC -DBRIM_PROFILE
 LIBS_P = $(LIBS)
 LDFLAGS_P = $(LDFLAGS)
 
-DEF-i386           = -DTCC_TARGET_I386
-DEF-i386-win32     = -DTCC_TARGET_I386 -DTCC_TARGET_PE
+DEF-i386           = -DBRIM_TARGET_I386
+DEF-i386-win32     = -DBRIM_TARGET_I386 -DBRIM_TARGET_PE
 DEF-i386-OpenBSD   = $(DEF-i386) -DTARGETOS_OpenBSD
-DEF-x86_64         = -DTCC_TARGET_X86_64
-DEF-x86_64-win32   = -DTCC_TARGET_X86_64 -DTCC_TARGET_PE
-DEF-x86_64-osx     = -DTCC_TARGET_X86_64 -DTCC_TARGET_MACHO
-DEF-arm-fpa        = -DTCC_TARGET_ARM
-DEF-arm-fpa-ld     = -DTCC_TARGET_ARM -DLDOUBLE_SIZE=12
-DEF-arm-vfp        = -DTCC_TARGET_ARM -DTCC_ARM_VFP
-DEF-arm-eabi       = -DTCC_TARGET_ARM -DTCC_ARM_VFP -DTCC_ARM_EABI
-DEF-arm-eabihf     = $(DEF-arm-eabi) -DTCC_ARM_HARDFLOAT
+DEF-x86_64         = -DBRIM_TARGET_X86_64
+DEF-x86_64-win32   = -DBRIM_TARGET_X86_64 -DBRIM_TARGET_PE
+DEF-x86_64-osx     = -DBRIM_TARGET_X86_64 -DBRIM_TARGET_MACHO
+DEF-arm-fpa        = -DBRIM_TARGET_ARM
+DEF-arm-fpa-ld     = -DBRIM_TARGET_ARM -DLDOUBLE_SIZE=12
+DEF-arm-vfp        = -DBRIM_TARGET_ARM -DBRIM_ARM_VFP
+DEF-arm-eabi       = -DBRIM_TARGET_ARM -DBRIM_ARM_VFP -DBRIM_ARM_EABI
+DEF-arm-eabihf     = $(DEF-arm-eabi) -DBRIM_ARM_HARDFLOAT
 DEF-arm            = $(DEF-arm-eabihf)
 DEF-arm-NetBSD     = $(DEF-arm-eabihf) -DTARGETOS_NetBSD
-DEF-arm-wince      = $(DEF-arm-eabihf) -DTCC_TARGET_PE
-DEF-arm64          = -DTCC_TARGET_ARM64
-DEF-arm64-osx      = $(DEF-arm64) -DTCC_TARGET_MACHO
+DEF-arm-wince      = $(DEF-arm-eabihf) -DBRIM_TARGET_PE
+DEF-arm64          = -DBRIM_TARGET_ARM64
+DEF-arm64-osx      = $(DEF-arm64) -DBRIM_TARGET_MACHO
 DEF-arm64-FreeBSD  = $(DEF-arm64) -DTARGETOS_FreeBSD
 DEF-arm64-NetBSD   = $(DEF-arm64) -DTARGETOS_NetBSD
 DEF-arm64-OpenBSD  = $(DEF-arm64) -DTARGETOS_OpenBSD
-DEF-arm64-win32    = $(DEF-arm64) -DTCC_TARGET_PE
-DEF-riscv64        = -DTCC_TARGET_RISCV64
-DEF-c67            = -DTCC_TARGET_C67 -w # disable warnigs
+DEF-arm64-win32    = $(DEF-arm64) -DBRIM_TARGET_PE
+DEF-riscv64        = -DBRIM_TARGET_RISCV64
+DEF-c67            = -DBRIM_TARGET_C67 -w # disable warnigs
 DEF-x86_64-FreeBSD = $(DEF-x86_64) -DTARGETOS_FreeBSD
 DEF-x86_64-NetBSD  = $(DEF-x86_64) -DTARGETOS_NetBSD
 DEF-x86_64-OpenBSD = $(DEF-x86_64) -DTARGETOS_OpenBSD
@@ -126,28 +126,28 @@ ifeq ($(INCLUDED),no)
 # --------------------------------------------------------------------------
 # running top Makefile
 
-PROGS = tcc$(EXESUF)
-TCCLIBS = $(LIBTCCDEF) $(LIBTCC) $(LIBTCC1)
-TCCDOCS = tcc.1 tcc-doc.html tcc-doc.info
+PROGS = brim$(EXESUF)
+BRIMLIBS = $(LIBBRIMDEF) $(LIBBRIM) $(LIBBRIM1)
+BRIMDOCS = brim.1 brim-doc.html brim-doc.info
 
-all: $(PROGS) $(TCCLIBS) $(TCCDOCS)
+all: $(PROGS) $(BRIMLIBS) $(BRIMDOCS)
 
 # cross compiler targets to build
-TCC_X = i386 x86_64 i386-win32 x86_64-win32 x86_64-osx arm arm64 arm64-win32 arm-wince c67
-TCC_X += riscv64 arm64-osx
-# TCC_X += arm-fpa arm-fpa-ld arm-vfp arm-eabi
+BRIM_X = i386 x86_64 i386-win32 x86_64-win32 x86_64-osx arm arm64 arm64-win32 arm-wince c67
+BRIM_X += riscv64 arm64-osx
+# BRIM_X += arm-fpa arm-fpa-ld arm-vfp arm-eabi
 
-# cross libtcc1.a targets to build
-LIBTCC1_X = $(filter-out c67,$(TCC_X))
+# cross libbrim1.a targets to build
+LIBBRIM1_X = $(filter-out c67,$(BRIM_X))
 
-PROGS_CROSS = $(foreach X,$(TCC_X),$X-tcc$(EXESUF))
-LIBTCC1_CROSS = $(foreach X,$(LIBTCC1_X),$X-libtcc1.a)
+PROGS_CROSS = $(foreach X,$(BRIM_X),$X-brim$(EXESUF))
+LIBBRIM1_CROSS = $(foreach X,$(LIBBRIM1_X),$X-libbrim1.a)
 
 # build cross compilers & libs
-cross: $(LIBTCC1_CROSS) $(PROGS_CROSS)
+cross: $(LIBBRIM1_CROSS) $(PROGS_CROSS)
 
 # build specific cross compiler & lib
-cross-%: %-tcc$(EXESUF) %-libtcc1.a ;
+cross-%: %-brim$(EXESUF) %-libbrim1.a ;
 
 install: ; @$(MAKE) --no-print-directory  install$(CFG)
 install-strip: ; @$(MAKE) --no-print-directory  install$(CFG) CONFIG_strip=yes
@@ -164,7 +164,7 @@ X = $(if $(CROSS_TARGET),$(CROSS_TARGET)-)
 ifneq ($(T),$(NATIVE_TARGET))
 $(if $(DEF-$T),,$(error error: unknown target: '$T'))
 ifneq ($(CONFIG_WIN32),yes)
-DEF-win = -DCONFIG_TCCDIR="\"$(tccdir)/win32\""
+DEF-win = -DCONFIG_BRIMDIR="\"$(brimdir)/win32\""
 endif
 # some default config for cross compilers
 TRIPLET-i386 = i686-linux-gnu
@@ -181,12 +181,12 @@ CRT-$T = {R}/lib
 endif
 DEFINES += $(DEF-$T)
 DEFINES += $(if $(ROOT-$T),-DCONFIG_SYSROOT="\"$(ROOT-$T)\"")
-DEFINES += $(if $(CRT-$T),-DCONFIG_TCC_CRTPREFIX="\"$(CRT-$T)\"")
-DEFINES += $(if $(LIB-$T),-DCONFIG_TCC_LIBPATHS="\"$(LIB-$T)\"")
-DEFINES += $(if $(INC-$T),-DCONFIG_TCC_SYSINCLUDEPATHS="\"$(INC-$T)\"")
-DEFINES += $(if $(ELF-$T),-DCONFIG_TCC_ELFINTERP="\"$(ELF-$T)\"")
+DEFINES += $(if $(CRT-$T),-DCONFIG_BRIM_CRTPREFIX="\"$(CRT-$T)\"")
+DEFINES += $(if $(LIB-$T),-DCONFIG_BRIM_LIBPATHS="\"$(LIB-$T)\"")
+DEFINES += $(if $(INC-$T),-DCONFIG_BRIM_SYSINCLUDEPATHS="\"$(INC-$T)\"")
+DEFINES += $(if $(ELF-$T),-DCONFIG_BRIM_ELFINTERP="\"$(ELF-$T)\"")
 DEFINES += $(DEF-$(or $(findstring win,$T),unx))
-DEFINES += -DCONFIG_TCC_CROSSPREFIX="\"$X\""
+DEFINES += -DCONFIG_BRIM_CROSSPREFIX="\"$X\""
 endif
 
 # include custom configuration (see make help)
@@ -198,52 +198,52 @@ DEFINES += $(EXTRA-DEFS)
 # find config.h with 'out of tree' builds
 DEFINES += -I$(TOP)
 
-CORE_FILES = tcc.c tcctools.c libtcc.c tccpp.c tccgen.c tccdbg.c tccelf.c tccasm.c tccrun.c
-CORE_FILES += tcc.h config.h libtcc.h tcctok.h
+CORE_FILES = brim.c brimtools.c libbrim.c brimpp.c brimgen.c brimdbg.c brimelf.c brimasm.c brimrun.c
+CORE_FILES += brim.h config.h libbrim.h brimtok.h
 i386_FILES = $(CORE_FILES) i386-gen.c i386-link.c i386-asm.c i386-asm.h i386-tok.h
-i386-win32_FILES = $(i386_FILES) tccpe.c
+i386-win32_FILES = $(i386_FILES) brimpe.c
 x86_64_FILES = $(CORE_FILES) x86_64-gen.c x86_64-link.c i386-asm.c x86_64-asm.h
-x86_64-win32_FILES = $(x86_64_FILES) tccpe.c
-x86_64-osx_FILES = $(x86_64_FILES) tccmacho.c
+x86_64-win32_FILES = $(x86_64_FILES) brimpe.c
+x86_64-osx_FILES = $(x86_64_FILES) brimmacho.c
 arm_FILES = $(CORE_FILES) arm-gen.c arm-link.c arm-asm.c arm-tok.h
-arm-wince_FILES = $(arm_FILES) tccpe.c
+arm-wince_FILES = $(arm_FILES) brimpe.c
 arm-fpa_FILES     = $(arm_FILES)
 arm-fpa-ld_FILES  = $(arm_FILES)
 arm-vfp_FILES     = $(arm_FILES)
 arm-eabi_FILES    = $(arm_FILES)
 arm-eabihf_FILES  = $(arm_FILES)
 arm64_FILES = $(CORE_FILES) arm64-gen.c arm64-link.c arm64-asm.c arm64-tok.h
-arm64-osx_FILES = $(arm64_FILES) tccmacho.c
-arm64-win32_FILES = $(arm64_FILES) tccpe.c
-c67_FILES = $(CORE_FILES) c67-gen.c c67-link.c tcccoff.c
+arm64-osx_FILES = $(arm64_FILES) brimmacho.c
+arm64-win32_FILES = $(arm64_FILES) brimpe.c
+c67_FILES = $(CORE_FILES) c67-gen.c c67-link.c brimcoff.c
 riscv64_FILES = $(CORE_FILES) riscv64-gen.c riscv64-link.c riscv64-asm.c
 
-TCCDEFS_H$(subst yes,,$(CONFIG_predefs)) = tccdefs_.h
+BRIMDEFS_H$(subst yes,,$(CONFIG_predefs)) = brimdefs_.h
 
-# libtcc sources
-LIBTCC_SRC = $(filter-out tcc.c tcctools.c,$(filter %.c,$($T_FILES)))
+# libbrim sources
+LIBBRIM_SRC = $(filter-out brim.c brimtools.c,$(filter %.c,$($T_FILES)))
 
 ifeq ($(ONE_SOURCE),yes)
-LIBTCC_OBJ = $(X)libtcc.o
-LIBTCC_INC = $($T_FILES)
-TCC_FILES = $(X)tcc.o
-$(X)tcc.o $(X)libtcc.o : $(TCCDEFS_H)
+LIBBRIM_OBJ = $(X)libbrim.o
+LIBBRIM_INC = $($T_FILES)
+BRIM_FILES = $(X)brim.o
+$(X)brim.o $(X)libbrim.o : $(BRIMDEFS_H)
 else
-LIBTCC_OBJ = $(patsubst %.c,$(X)%.o,$(LIBTCC_SRC))
-LIBTCC_INC = $(filter %.h %-gen.c %-link.c,$($T_FILES))
-TCC_FILES = $(X)tcc.o $(LIBTCC_OBJ)
-$(X)tccpp.o : $(TCCDEFS_H)
-$(X)libtcc.o : DEFINES += -DONE_SOURCE=0
-$(CROSS_TARGET)-tcc.o : DEFINES += -DONE_SOURCE=0
+LIBBRIM_OBJ = $(patsubst %.c,$(X)%.o,$(LIBBRIM_SRC))
+LIBBRIM_INC = $(filter %.h %-gen.c %-link.c,$($T_FILES))
+BRIM_FILES = $(X)brim.o $(LIBBRIM_OBJ)
+$(X)brimpp.o : $(BRIMDEFS_H)
+$(X)libbrim.o : DEFINES += -DONE_SOURCE=0
+$(CROSS_TARGET)-brim.o : DEFINES += -DONE_SOURCE=0
 endif
-# native tcc always made from tcc.o and libtcc.[so|a]
-tcc.o : DEFINES += -DONE_SOURCE=0
+# native brim always made from brim.o and libbrim.[so|a]
+brim.o : DEFINES += -DONE_SOURCE=0
 
 GITHASH:=$(shell git rev-parse --abbrev-ref HEAD 2>/dev/null || echo no)
 ifneq ($(GITHASH),no)
 GITHASH:=$(shell git log -1 --date=short --pretty='format:%cd $(GITHASH)@%h')
 GITMODF:=$(shell git diff --quiet || echo '*')
-DEF_GITHASH:= -DTCC_GITHASH="\"$(GITHASH)$(GITMODF)\""
+DEF_GITHASH:= -DBRIM_GITHASH="\"$(GITHASH)$(GITMODF)\""
 endif
 
 ifeq ($(CONFIG_debug),yes)
@@ -251,7 +251,7 @@ CFLAGS += -g
 LDFLAGS += -g
 endif
 
-# convert "include/tccdefs.h" to "tccdefs_.h"
+# convert "include/brimdefs.h" to "brimdefs_.h"
 %_.h : include/%.h c2str.exe
 	$S./c2str.exe $< $@
 
@@ -259,77 +259,77 @@ c2str.exe : conftest.c
 	$S$(CC) -DC2STR $< -o $@
 
 # target specific object rule
-$(X)%.o : %.c $(LIBTCC_INC)
+$(X)%.o : %.c $(LIBBRIM_INC)
 	$S$(CC) -o $@ -c $< $(addsuffix ,$(DEFINES) $(CFLAGS))
 
 # additional dependencies
-$(X)tcc.o : tcctools.c
-$(X)tcc.o : DEFINES += $(DEF_GITHASH)
+$(X)brim.o : brimtools.c
+$(X)brim.o : DEFINES += $(DEF_GITHASH)
 
 # Host Tiny C Compiler
-tcc$(EXESUF): tcc.o $(LIBTCC)
-	$S$(CC) -o $@ $^ $(addsuffix ,$(LIBS) $(LDFLAGS) $(LINK_LIBTCC))
+brim$(EXESUF): brim.o $(LIBBRIM)
+	$S$(CC) -o $@ $^ $(addsuffix ,$(LIBS) $(LDFLAGS) $(LINK_LIBBRIM))
 
 # Cross Tiny C Compilers
-# (the TCCDEFS_H dependency is only necessary for parallel makes,
-# ala 'make -j x86_64-tcc i386-tcc tcc', which would create multiple
-# c2str.exe and tccdefs_.h files in parallel, leading to access errors.
+# (the BRIMDEFS_H dependency is only necessary for parallel makes,
+# ala 'make -j x86_64-brim i386-brim brim', which would create multiple
+# c2str.exe and brimdefs_.h files in parallel, leading to access errors.
 # This forces it to be made only once.  Make normally tracks multiple paths
 # to the same goals and only remakes it once, but that doesn't work over
 # sub-makes like in this target)
-%-tcc$(EXESUF): $(TCCDEFS_H) FORCE
+%-brim$(EXESUF): $(BRIMDEFS_H) FORCE
 	@$(MAKE) --no-print-directory $@ CROSS_TARGET=$* ONE_SOURCE=$(or $(ONE_SOURCE),yes)
 
-$(CROSS_TARGET)-tcc$(EXESUF): $(TCC_FILES)
+$(CROSS_TARGET)-brim$(EXESUF): $(BRIM_FILES)
 	$S$(CC) -o $@ $^ $(LIBS) $(LDFLAGS)
 
 # profiling version
-tcc_p$(EXESUF): $($T_FILES)
+brim_p$(EXESUF): $($T_FILES)
 	$S$(CC) -o $@ $< $(DEFINES) $(CFLAGS_P) $(LIBS_P) $(LDFLAGS_P)
 
-# static libtcc library
-libtcc.a: $(LIBTCC_OBJ)
+# static libbrim library
+libbrim.a: $(LIBBRIM_OBJ)
 	$S$(AR) rcs $@ $^
 
 ifeq ($(CC_NAME)-$(ARCH),clang-x86_64)
-# avoid 32-bit relocations in libtcc.a for its usage with tcc -run
-libtcc.a: override CFLAGS += -fPIC
+# avoid 32-bit relocations in libbrim.a for its usage with brim -run
+libbrim.a: override CFLAGS += -fPIC
 endif
 
-# dynamic libtcc library
-libtcc.so: $(LIBTCC_OBJ)
+# dynamic libbrim library
+libbrim.so: $(LIBBRIM_OBJ)
 	$S$(CC) -shared -Wl,-soname,$@ -o $@ $^ $(LIBS) $(LDFLAGS)
 
-libtcc.so: override CFLAGS += -fPIC
-libtcc.so: override LDFLAGS += -fPIC
+libbrim.so: override CFLAGS += -fPIC
+libbrim.so: override LDFLAGS += -fPIC
 
-# OSX dynamic libtcc library
-libtcc.dylib: $(LIBTCC_OBJ)
+# OSX dynamic libbrim library
+libbrim.dylib: $(LIBBRIM_OBJ)
 	$S$(CC) -dynamiclib $(DYLIBVER) -install_name @rpath/$@ -o $@ $^ $(LDFLAGS) 
 
-# OSX libtcc.dylib (without rpath/ prefix)
-libtcc.osx: $(LIBTCC_OBJ)
-	$S$(CC) -shared -install_name libtcc.dylib -o libtcc.dylib $^ $(LDFLAGS) 
+# OSX libbrim.dylib (without rpath/ prefix)
+libbrim.osx: $(LIBBRIM_OBJ)
+	$S$(CC) -shared -install_name libbrim.dylib -o libbrim.dylib $^ $(LDFLAGS) 
 
-# windows dynamic libtcc library
-libtcc.dll : $(LIBTCC_OBJ)
+# windows dynamic libbrim library
+libbrim.dll : $(LIBBRIM_OBJ)
 	$S$(CC) -shared -o $@ $^ $(LDFLAGS)
-libtcc.dll : DEFINES += -DLIBTCC_AS_DLL
+libbrim.dll : DEFINES += -DLIBBRIM_AS_DLL
 
-# import file for windows libtcc.dll
-libtcc.def : libtcc.dll tcc$(EXESUF)
-	$S$(XTCC) -impdef $< -o $@
-XTCC ?= ./tcc$(EXESUF)
+# import file for windows libbrim.dll
+libbrim.def : libbrim.dll brim$(EXESUF)
+	$S$(XBRIM) -impdef $< -o $@
+XBRIM ?= ./brim$(EXESUF)
 
 # TinyCC runtime libraries
-libtcc1.a : tcc$(EXESUF) FORCE
+libbrim1.a : brim$(EXESUF) FORCE
 	@$(MAKE) -C lib
 
-# Cross libtcc1.a
-%-libtcc1.a : %-tcc$(EXESUF) FORCE
+# Cross libbrim1.a
+%-libbrim1.a : %-brim$(EXESUF) FORCE
 	@$(MAKE) -C lib CROSS_TARGET=$*
 
-.PRECIOUS: %-libtcc1.a
+.PRECIOUS: %-libbrim1.a
 FORCE:
 
 # WHICH = which $1 2>/dev/null
@@ -341,19 +341,19 @@ S = $(if $(findstring yes,$(SILENT)),@$(info * $@))
 
 # --------------------------------------------------------------------------
 # documentation and man page
-tcc-doc.html: tcc-doc.texi
+brim-doc.html: brim-doc.texi
 	$(call run-if,makeinfo,--no-split --html --number-sections -o $@ $<)
 
-tcc-doc.info: tcc-doc.texi
+brim-doc.info: brim-doc.texi
 	$(call run-if,makeinfo,$< || true)
 
-tcc.1 : tcc-doc.pod
+brim.1 : brim-doc.pod
 	$(call run-if,pod2man,--section=1 --center="Tiny C Compiler" \
 		--release="$(VERSION)" $< >$@)
 %.pod : %.texi
 	$(call run-if,perl,$(TOPSRC)/texi2pod.pl $< $@)
 
-doc : $(TCCDOCS)
+doc : $(BRIMDOCS)
 
 # --------------------------------------------------------------------------
 # install
@@ -362,66 +362,66 @@ INSTALL = install -m 644
 INSTALLBIN = install -m 755 $(STRIP_$(CONFIG_strip))
 STRIP_yes = -s
 
-LIBTCC1_W = $(filter %-win32-libtcc1.a %-wince-libtcc1.a,$(LIBTCC1_CROSS))
-LIBTCC1_U = $(filter-out $(LIBTCC1_W),$(wildcard *-libtcc1.a))
+LIBBRIM1_W = $(filter %-win32-libbrim1.a %-wince-libbrim1.a,$(LIBBRIM1_CROSS))
+LIBBRIM1_U = $(filter-out $(LIBBRIM1_W),$(wildcard *-libbrim1.a))
 IB = $(if $1,$(IM) mkdir -p $2 && $(INSTALLBIN) $1 $2)
 IBw = $(call IB,$(wildcard $1),$2)
 IF = $(if $1,$(IM) mkdir -p $2 && $(INSTALL) $1 $2)
 IFw = $(call IF,$(wildcard $1),$2)
 IR = $(IM) mkdir -p $2 && cp -r $1/. $2
 IM = @echo "-> $2 : $1" ;
-BINCHECK = $(if $(wildcard $(PROGS) *-tcc$(EXESUF)),,@echo "Makefile: nothing found to install" && exit 1)
+BINCHECK = $(if $(wildcard $(PROGS) *-brim$(EXESUF)),,@echo "Makefile: nothing found to install" && exit 1)
 
 EXTRA_O = runmain.o bt-exe.o bt-dll.o bt-log.o bcheck.o
 
 # install progs & libs
 install-unx:
 	$(call BINCHECK)
-	$(call IBw,$(PROGS) *-tcc,"$(bindir)")
-	$(call IFw,$(LIBTCC1) $(EXTRA_O) $(LIBTCC1_U),"$(tccdir)")
-	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/tcclib.h,"$(tccdir)/include")
-	$(call $(if $(findstring .so,$(LIBTCC)),IBw,IFw),$(LIBTCC),"$(libdir)")
-	$(call IF,$(TOPSRC)/libtcc.h,"$(includedir)")
-	$(call IFw,tcc.1,"$(mandir)/man1")
-	$(call IFw,tcc-doc.info,"$(infodir)")
-	$(call IFw,tcc-doc.html,"$(docdir)")
-ifneq "$(wildcard $(LIBTCC1_W))" ""
-	$(call IFw,$(TOPSRC)/win32/lib/*.def $(LIBTCC1_W),"$(tccdir)/win32/lib")
-	$(call IR,$(TOPSRC)/win32/include,"$(tccdir)/win32/include")
-	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/tcclib.h,"$(tccdir)/win32/include")
+	$(call IBw,$(PROGS) *-brim,"$(bindir)")
+	$(call IFw,$(LIBBRIM1) $(EXTRA_O) $(LIBBRIM1_U),"$(brimdir)")
+	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/include")
+	$(call $(if $(findstring .so,$(LIBBRIM)),IBw,IFw),$(LIBBRIM),"$(libdir)")
+	$(call IF,$(TOPSRC)/libbrim.h,"$(includedir)")
+	$(call IFw,brim.1,"$(mandir)/man1")
+	$(call IFw,brim-doc.info,"$(infodir)")
+	$(call IFw,brim-doc.html,"$(docdir)")
+ifneq "$(wildcard $(LIBBRIM1_W))" ""
+	$(call IFw,$(TOPSRC)/win32/lib/*.def $(LIBBRIM1_W),"$(brimdir)/win32/lib")
+	$(call IR,$(TOPSRC)/win32/include,"$(brimdir)/win32/include")
+	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/win32/include")
 endif
 
 # uninstall
 uninstall-unx:
 	@rm -fv $(addprefix "$(bindir)/",$(PROGS) $(PROGS_CROSS))
-	@rm -fv $(addprefix "$(libdir)/", libtcc*.a libtcc*.so libtcc.dylib)
-	@rm -fv $(addprefix "$(includedir)/", libtcc.h)
-	@rm -fv "$(mandir)/man1/tcc.1" "$(infodir)/tcc-doc.info"
-	@rm -fv "$(docdir)/tcc-doc.html"
-	@rm -frv "$(tccdir)"
+	@rm -fv $(addprefix "$(libdir)/", libbrim*.a libbrim*.so libbrim.dylib)
+	@rm -fv $(addprefix "$(includedir)/", libbrim.h)
+	@rm -fv "$(mandir)/man1/brim.1" "$(infodir)/brim-doc.info"
+	@rm -fv "$(docdir)/brim-doc.html"
+	@rm -frv "$(brimdir)"
 
 # install progs & libs on windows
 install-win:
 	$(call BINCHECK)
-	$(call IBw,$(PROGS) *-tcc.exe libtcc.dll,"$(bindir)")
-	$(call IF,$(TOPSRC)/win32/lib/*.def,"$(tccdir)/lib")
-	$(call IFw,libtcc1.a $(EXTRA_O) $(LIBTCC1_W),"$(tccdir)/lib")
-	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/tcclib.h,"$(tccdir)/include")
-	$(call IR,$(TOPSRC)/win32/include,"$(tccdir)/include")
-	$(call IR,$(TOPSRC)/win32/examples,"$(tccdir)/examples")
-	$(call IF,$(TOPSRC)/tests/libtcc_test.c,"$(tccdir)/examples")
-	$(call IFw,$(TOPSRC)/libtcc.h libtcc.def libtcc.a,"$(libdir)")
-	$(call IFw,$(TOPSRC)/win32/tcc-win32.txt tcc-doc.html,"$(docdir)")
-ifneq "$(wildcard $(LIBTCC1_U))" ""
-	$(call IFw,$(LIBTCC1_U),"$(tccdir)/lib")
-	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/tcclib.h,"$(tccdir)/lib/include")
+	$(call IBw,$(PROGS) *-brim.exe libbrim.dll,"$(bindir)")
+	$(call IF,$(TOPSRC)/win32/lib/*.def,"$(brimdir)/lib")
+	$(call IFw,libbrim1.a $(EXTRA_O) $(LIBBRIM1_W),"$(brimdir)/lib")
+	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/include")
+	$(call IR,$(TOPSRC)/win32/include,"$(brimdir)/include")
+	$(call IR,$(TOPSRC)/win32/examples,"$(brimdir)/examples")
+	$(call IF,$(TOPSRC)/tests/libbrim_test.c,"$(brimdir)/examples")
+	$(call IFw,$(TOPSRC)/libbrim.h libbrim.def libbrim.a,"$(libdir)")
+	$(call IFw,$(TOPSRC)/win32/brim-win32.txt brim-doc.html,"$(docdir)")
+ifneq "$(wildcard $(LIBBRIM1_U))" ""
+	$(call IFw,$(LIBBRIM1_U),"$(brimdir)/lib")
+	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/lib/include")
 endif
 
 # uninstall on windows
 uninstall-win:
-	@rm -fv $(foreach P,libtcc*.dll $(PROGS) *-tcc.exe,"$(bindir)"/$P)
-	@rm -fr $(foreach P,doc examples include lib libtcc,"$(tccdir)"/$P/*)
-	@rm -frv $(foreach P,doc examples include lib libtcc,"$(tccdir)"/$P)
+	@rm -fv $(foreach P,libbrim*.dll $(PROGS) *-brim.exe,"$(bindir)"/$P)
+	@rm -fr $(foreach P,doc examples include lib libbrim,"$(brimdir)"/$P/*)
+	@rm -frv $(foreach P,doc examples include lib libbrim,"$(brimdir)"/$P)
 
 # the msys-git shell works to configure && make except it does not have install
 ifeq ($(OS),Windows_NT)
@@ -439,19 +439,19 @@ tags : ; ctags $(TAGFILES)
 # cannot have both tags and TAGS on windows
 ETAGS : ; etags $(TAGFILES)
 
-# create release tarball from *current* git branch (including tcc-doc.html
+# create release tarball from *current* git branch (including brim-doc.html
 # and converting two files to CRLF)
-TCC-VERSION = tcc-$(VERSION)
-TCC-VERSION = tinycc-mob-$(shell git rev-parse --short=7 HEAD)
-tar:    tcc-doc.html
-	mkdir -p $(TCC-VERSION)
-	( cd $(TCC-VERSION) && git --git-dir ../.git checkout -f )
-	cp tcc-doc.html $(TCC-VERSION)
-	for f in tcc-win32.txt build-tcc.bat ; do \
-	    cat win32/$$f | sed 's,\(.*\),\1\r,g' > $(TCC-VERSION)/win32/$$f ; \
+BRIM-VERSION = brim-$(VERSION)
+BRIM-VERSION = tinycc-mob-$(shell git rev-parse --short=7 HEAD)
+tar:    brim-doc.html
+	mkdir -p $(BRIM-VERSION)
+	( cd $(BRIM-VERSION) && git --git-dir ../.git checkout -f )
+	cp brim-doc.html $(BRIM-VERSION)
+	for f in brim-win32.txt build-brim.bat ; do \
+	    cat win32/$$f | sed 's,\(.*\),\1\r,g' > $(BRIM-VERSION)/win32/$$f ; \
 	done
-	tar cjf $(TCC-VERSION).tar.bz2 $(TCC-VERSION)
-	rm -rf $(TCC-VERSION)
+	tar cjf $(BRIM-VERSION).tar.bz2 $(BRIM-VERSION)
+	rm -rf $(BRIM-VERSION)
 	git reset
 
 config.mak:
@@ -467,22 +467,22 @@ tests2.%:
 testspp.%:
 	@$(MAKE) -C tests/pp $@
 # run tests with code coverage
-tcov-tes% : tcc_c$(EXESUF)
+tcov-tes% : brim_c$(EXESUF)
 	@rm -f $<.tcov
-	@$(MAKE) --no-print-directory TCC_LOCAL=$(CURDIR)/$< tes$*
-tcc_c$(EXESUF): $($T_FILES)
-	$S$(TCC) tcc.c -o $@ -ftest-coverage $(DEFINES) $(LIBS)
+	@$(MAKE) --no-print-directory BRIM_LOCAL=$(CURDIR)/$< tes$*
+brim_c$(EXESUF): $($T_FILES)
+	$S$(BRIM) brim.c -o $@ -ftest-coverage $(DEFINES) $(LIBS)
 # run tests with sanitize option
-sani-tes% : tcc_s$(EXESUF)
-	@$(MAKE) --no-print-directory TCC_LOCAL=$(CURDIR)/$< tes$*
-tcc_s$(EXESUF): $($T_FILES)
-	$S$(CC) tcc.c -o $@ -fsanitize=address,undefined $(DEFINES) $(CFLAGS) $(LDFLAGS) $(LIBS)
-# test the installed tcc instead
-test-install: $(TCCDEFS_H)
+sani-tes% : brim_s$(EXESUF)
+	@$(MAKE) --no-print-directory BRIM_LOCAL=$(CURDIR)/$< tes$*
+brim_s$(EXESUF): $($T_FILES)
+	$S$(CC) brim.c -o $@ -fsanitize=address,undefined $(DEFINES) $(CFLAGS) $(LDFLAGS) $(LIBS)
+# test the installed brim instead
+test-install: $(BRIMDEFS_H)
 	@$(MAKE) -C tests TESTINSTALL=yes #_all
 
 clean:
-	@rm -f tcc *-tcc tcc_p tcc_c tcc_s
+	@rm -f brim *-brim brim_p brim_c brim_s
 	@rm -f tags ETAGS *.o *.a *.so* *.out *.log lib*.def *.exe *.dll
 	@rm -f a.out *.dylib *_.h *.pod *.tcov
 	@$(MAKE) -s -C lib $@
@@ -490,7 +490,7 @@ clean:
 
 distclean: clean
 	@rm -vf config.h config.mak config.texi
-	@rm -vf $(TCCDOCS)
+	@rm -vf $(BRIMDOCS)
 
 .PHONY: all clean test tar tags ETAGS doc distclean install uninstall FORCE
 
@@ -501,8 +501,8 @@ help:
 	@echo "   force building from separate/one object(s), less/more silently"
 	@echo "make cross-TARGET"
 	@echo "   build one specific cross compiler for 'TARGET'. Currently supported:"
-	@echo "   $(wordlist 1,8,$(TCC_X))"
-	@echo "   $(wordlist 9,99,$(TCC_X))"
+	@echo "   $(wordlist 1,8,$(BRIM_X))"
+	@echo "   $(wordlist 9,99,$(BRIM_X))"
 	@echo "make cross"
 	@echo "   build all cross compilers"
 	@echo "make test"
@@ -512,11 +512,11 @@ help:
 	@echo "make testspp.all / make testspp.17"
 	@echo "   run all/single test(s) from tests/pp"
 	@echo "make tcov-test / tcov-tests2.37 / tcov-testspp.17"
-	@echo "   run tests as above with code coverage. After test(s) see tcc_c$(EXESUF).tcov"
+	@echo "   run tests as above with code coverage. After test(s) see brim_c$(EXESUF).tcov"
 	@echo "make sani-test / sani-tests2.37 / sani-testspp.17"
 	@echo "   run tests as above with sanitize option."
 	@echo "make test-install"
-	@echo "   run tests with the installed tcc"
+	@echo "   run tests with the installed brim"
 	@echo "Other supported make targets:"
 	@echo "   install install-strip uninstall doc [dist]clean tags ETAGS tar help"
 	@echo "Custom configuration:"
@@ -531,7 +531,7 @@ help:
 	@echo "      DEF-i386  += -D__linux__"
 	@echo "   Or also, for the cross platform files in /usr/<triplet>"
 	@echo "      TRIPLET-i386 = i686-linux-gnu"
-	@echo "   (*) tcc replaces {B} by 'tccdir' and {R} by 'CONFIG_SYSROOT'"
+	@echo "   (*) brim replaces {B} by 'brimdir' and {R} by 'CONFIG_SYSROOT'"
 
 # --------------------------------------------------------------------------
 endif # ($(INCLUDED),no)
