@@ -22,8 +22,8 @@
 169_type_errors.c:24: error: assignment from incompatible pointer type
 
 [test_missing_return]
-169_type_errors.c:31: error: function might return no value: 'f'
-169_type_errors.c:37: error: function might return no value: 'g'
+169_type_errors.c:31: error: control reaches end of non-void function 'f'
+169_type_errors.c:37: error: control reaches end of non-void function 'g'
 
 [test_downgrade]
 169_type_errors.c:41: warning: assignment from incompatible pointer type

@@ -136,6 +136,8 @@ endif
 171_foreach_errors.test : GEN = $(GEN-BRIM)
 172_format_errors.test : FLAGS += -dt
 172_format_errors.test : GEN = $(GEN-BRIM)
+173_array_len.test : GEN = $(GEN-BRIM)
+174_size_overflow.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

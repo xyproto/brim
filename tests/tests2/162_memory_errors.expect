@@ -40,7 +40,13 @@
 [test_dangling_downgrade]
 162_memory_errors.c:50: warning: storing the address of a local variable in a global
 
+[test_size_overflow]
+162_memory_errors.c:53: error: size calculation overflows
+
+[test_size_overflow_sum]
+162_memory_errors.c:56: error: size calculation overflows
+
 [test_implicit_declaration]
-162_memory_errors.c:53: error: implicit declaration of function 'undeclared'
+162_memory_errors.c:59: error: implicit declaration of function 'undeclared'
 
 [test_valid]

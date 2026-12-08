@@ -49,6 +49,12 @@ void f(void) { int a[4] = {0}; gs = a; }
 int *gp;
 void f(void) { int x = 1; gp = &x; gp = 0; }
 
+#elif defined test_size_overflow
+unsigned long f(void) { return sizeof(double) * (~0UL / 4); }
+
+#elif defined test_size_overflow_sum
+unsigned long f(void) { return sizeof(int) + ~0UL; }
+
 #elif defined test_implicit_declaration
 int f(void) { return undeclared(42); }
 

@@ -31,6 +31,47 @@ static int first_zero(int *v, int n)
     return found;
 }
 
+typedef int ints[:];
+int defaults[3] = {7, 8, 9};
+static int calls;
+
+ints get(ints s) { calls++; return s; }
+
+int sum(ints s)
+{
+    int t = 0;
+    for (int x : s)
+        t += x;
+    return t;
+}
+
+int first(ints s)
+{
+    ints t = s orelse return -1;
+    return t[0];
+}
+
+int tails(ints s)
+{
+    int n = 0;
+    for (int i = 0; i < 3; i++) {
+        ints t = s[i:] orelse break;
+        n += t.len;
+    }
+    return n;
+}
+
+void slices(void)
+{
+    int a[4] = {1, 2, 3, 4}, b[2] = {5, 6};
+    ints e = a[0:0], s = a;
+    printf("%d %d\n", sum(s orelse defaults), sum(e orelse defaults));
+    printf("%d %d %d\n", sum(e orelse b), sum(e orelse e orelse b[1:]),
+           sum(get(e) orelse get(s)));
+    printf("%d %d %d\n", first(s), first(e), calls);
+    printf("%d %d %zu\n", tails(s), tails(b), (e orelse a).len);
+}
+
 int main(void)
 {
     int v[] = {3, 1, 0, 7};
@@ -44,5 +85,6 @@ int main(void)
     printf("%d\n", first_zero(v, 4));
     printf("%d\n", 0 orelse 0 orelse 0 orelse 5);
     printf("%g\n", 0.0 orelse 2.5);
+    slices();
     return 0;
 }

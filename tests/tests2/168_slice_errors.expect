@@ -26,3 +26,12 @@
 168_slice_errors.c:30: error: slice of incomplete or variable length type
 
 [test_valid]
+
+[test_len_unknown_size]
+168_slice_errors.c:47: error: array of unknown size has no 'len'
+
+[test_array_other_member]
+168_slice_errors.c:50: error: arrays have no member 'size', only 'len'
+
+[test_len_flexible_member]
+168_slice_errors.c:54: error: array of unknown size has no 'len'

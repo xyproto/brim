@@ -42,4 +42,15 @@ void f(void) {
   int *q = &s[4];
   (void)c; (void)t; (void)q; (void)p[0:2];
 }
+#elif defined test_len_unknown_size
+extern int u[];
+unsigned long f(void) { return u.len; }
+
+#elif defined test_array_other_member
+unsigned long f(void) { return a.size; }
+
+#elif defined test_len_flexible_member
+struct F { int n; int items[]; };
+unsigned long f(struct F *p) { return p->items.len; }
+
 #endif
