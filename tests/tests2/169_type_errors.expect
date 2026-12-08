@@ -1,0 +1,27 @@
+[test_int_from_pointer]
+169_type_errors.c:2: error: assignment makes integer from pointer without a cast
+
+[test_pointer_from_int]
+169_type_errors.c:5: error: assignment makes pointer from integer without a cast
+
+[test_incompatible_pointers]
+169_type_errors.c:8: error: assignment from incompatible pointer type
+
+[test_return_without_value]
+169_type_errors.c:11: error: 'return' with no value
+
+[test_void_returns_value]
+169_type_errors.c:14: error: void function returns a value
+
+[test_implicit_int]
+169_type_errors.c:17: error: type defaults to int
+
+[test_reports_every_error]
+169_type_errors.c:22: error: assignment from incompatible pointer type
+169_type_errors.c:23: error: assignment makes pointer from integer without a cast
+169_type_errors.c:24: error: assignment from incompatible pointer type
+
+[test_downgrade]
+169_type_errors.c:29: warning: assignment from incompatible pointer type
+
+[test_valid]

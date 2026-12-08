@@ -598,7 +598,7 @@ static void error1(int mode, const char *fmt, va_list ap) {
 
   if (mode == ERROR_WARN) {
     if (s1->warn_error)
-      mode = ERROR_ERROR;
+      mode = ERROR_NOABORT;
     if (s1->warn_num) {
       /* handle brim_warning_c(warn_option)(fmt, ...) */
       int wopt = *(&s1->warn_none + s1->warn_num);
@@ -606,11 +606,11 @@ static void error1(int mode, const char *fmt, va_list ap) {
       if (0 == (wopt & WARN_ON))
         return;
       if (wopt & WARN_ERR)
-        mode = ERROR_ERROR;
+        mode = ERROR_NOABORT;
       if (wopt & WARN_NOE)
         mode = ERROR_WARN;
     }
-    if (s1->warn_none)
+    if (s1->warn_none && mode == ERROR_WARN)
       return;
   }
 
@@ -832,6 +832,10 @@ LIBBRIMAPI BRIMState *brim_new(void) {
   s->dollars_in_identifiers = 1; /*on by default like in gcc/clang*/
   s->cversion = 199901;          /* default unless -std=c11 is supplied */
   s->warn_discarded_qualifiers = 1;
+  s->warn_int_conversion = WARN_ON | WARN_ERR;
+  s->warn_incompatible_pointer_types = WARN_ON | WARN_ERR;
+  s->warn_return_mismatch = WARN_ON | WARN_ERR;
+  s->warn_implicit_int = WARN_ON | WARN_ERR;
   s->ms_extensions = 1;
   s->unwind_tables = 1;
 
@@ -1643,6 +1647,11 @@ static const FlagDef options_W[] = {
     {offsetof(BRIMState, warn_unsupported), 0, "unsupported"},
     {offsetof(BRIMState, warn_discarded_qualifiers), WD_ALL,
      "discarded-qualifiers"},
+    {offsetof(BRIMState, warn_int_conversion), 0, "int-conversion"},
+    {offsetof(BRIMState, warn_incompatible_pointer_types), 0,
+     "incompatible-pointer-types"},
+    {offsetof(BRIMState, warn_return_mismatch), 0, "return-mismatch"},
+    {offsetof(BRIMState, warn_implicit_int), 0, "implicit-int"},
     {0, 0, NULL}};
 
 static const FlagDef options_f[] = {

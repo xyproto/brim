@@ -3717,7 +3717,8 @@ static void verify_assign_cast(CType *dt) {
       break;
     /* accept implicit pointer to integer cast with warning */
     if (is_integer_btype(sbt)) {
-      brim_warning("assignment makes pointer from integer without a cast");
+      brim_warning_c(warn_int_conversion)(
+          "assignment makes pointer from integer without a cast");
       break;
     }
     type1 = pointed_type(dt);
@@ -3751,7 +3752,8 @@ static void verify_assign_cast(CType *dt) {
            base types, though, in particular for unsigned enums
            and signed int targets.  */
       } else {
-        brim_warning("assignment from incompatible pointer type");
+        brim_warning_c(warn_incompatible_pointer_types)(
+            "assignment from incompatible pointer type");
         break;
       }
     }
@@ -3764,7 +3766,8 @@ static void verify_assign_cast(CType *dt) {
   case VT_INT:
   case VT_LLONG:
     if (sbt == VT_PTR || sbt == VT_FUNC) {
-      brim_warning("assignment makes integer from pointer without a cast");
+      brim_warning_c(warn_int_conversion)(
+          "assignment makes integer from pointer without a cast");
     } else if (sbt == VT_STRUCT) {
       goto case_VT_STRUCT;
     }
@@ -5074,6 +5077,8 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label) {
     type_found = 1;
   }
 the_end:
+  if (type_found && !typespec_found)
+    brim_warning_c(warn_implicit_int)("type defaults to int");
   if (brim_state->char_is_unsigned) {
     if ((t & (VT_DEFSIGN | VT_BTYPE)) == VT_BYTE)
       t |= VT_UNSIGNED;
@@ -7750,13 +7755,13 @@ again:
           brim_error("function returns address of local variable");
       } else {
         if (vtop->type.t != VT_VOID)
-          brim_warning("void function returns a value");
+          brim_warning_c(warn_return_mismatch)("void function returns a value");
         vtop--;
       }
     } else if (b && func_old && (func_vt.t & VT_BTYPE) == VT_INT) {
       vpushi(0);
     } else if (b) {
-      brim_warning("'return' with no value");
+      brim_warning_c(warn_return_mismatch)("'return' with no value");
       b = 0;
     }
     leave_scope(root_scope);
@@ -9418,7 +9423,7 @@ static int decl(int l) {
         }
 
       } else if (oldint) {
-        brim_warning("type defaults to int");
+        brim_warning_c(warn_implicit_int)("type defaults to int");
       }
 
       if (gnu_ext && (tok == TOK_ASM1 || tok == TOK_ASM2 || tok == TOK_ASM3)) {

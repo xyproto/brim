@@ -205,6 +205,7 @@ bar  : 3 ; 3
 
 [test_switch_W3]
 60_errors_and_warnings.c:426: error: assignment discards qualifiers from pointer target type
+60_errors_and_warnings.c:427: error: assignment discards qualifiers from pointer target type
 
 [test_switch_W4]
 60_errors_and_warnings.c:427: warning: assignment discards qualifiers from pointer target type

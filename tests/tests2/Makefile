@@ -95,6 +95,11 @@ ifneq (-$(CONFIG_WIN32)-,-yes-)
 24_math_library.test: FLAGS += -lm
 endif
 
+60_errors_and_warnings.test : FLAGS += -Wno-error=incompatible-pointer-types -Wno-error=implicit-int
+96_nodata_wanted.test : FLAGS += -Wno-error=int-conversion
+102_alignas.test : FLAGS += -Wno-error=implicit-int
+125_atomic_misc.test : FLAGS += -Wno-error=int-conversion -Wno-error=incompatible-pointer-types
+
 # These tests run several snippets from the same file one by one
 60_errors_and_warnings.test : FLAGS += -dt
 96_nodata_wanted.test : FLAGS += -dt
@@ -115,6 +120,8 @@ endif
 167_slices.test : GEN = $(GEN-BRIM)
 168_slice_errors.test : FLAGS += -dt
 168_slice_errors.test : GEN = $(GEN-BRIM)
+169_type_errors.test : FLAGS += -dt
+169_type_errors.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 
