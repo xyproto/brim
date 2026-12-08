@@ -1,8 +1,7 @@
-#!/usr/local/bin/brim -run
+#!/ usr / local / bin / brim - run
 #include <brimlib.h>
 
-int main()
-{
-    printf("Hello World\n");
-    return 0;
+int main() {
+  printf("Hello World\n");
+  return 0;
 }

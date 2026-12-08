@@ -1,6 +1,6 @@
 /*
  *  Brim - a memory safer C, based on the Tiny C Compiler
- * 
+ *
  *  Copyright (c) 2001-2004 Fabrice Bellard
  *
  * This library is free software; you can redistribute it and/or
@@ -19,17 +19,18 @@
  */
 
 #ifndef ONE_SOURCE
-# define ONE_SOURCE 1
+#define ONE_SOURCE 1
 #endif
 
 #include "brim.h"
 #if ONE_SOURCE
-# include "libbrim.c"
+#include "libbrim.c"
 #endif
 #include "brimtools.c"
 
 static const char help[] =
-    "Brim "BRIM_VERSION" - based on Tiny C Compiler, Copyright (C) 2001-2006 Fabrice Bellard\n"
+    "Brim " BRIM_VERSION
+    " - based on Tiny C Compiler, Copyright (C) 2001-2006 Fabrice Bellard\n"
     "Usage: brim [options...] [-o outfile] [-c] infile(s)...\n"
     "       brim [options...] -run infile (or --) [arguments...]\n"
     "General options:\n"
@@ -67,10 +68,12 @@ static const char help[] =
     "  -g.pdb       create .pdb debug database\n"
 #endif
 #ifdef CONFIG_BRIM_BCHECK
-    "  -b           compile with built-in memory and bounds checker (implies -g)\n"
+    "  -b           compile with built-in memory and bounds checker (implies "
+    "-g)\n"
 #endif
 #ifdef CONFIG_BRIM_BACKTRACE
-    "  -bt[N]       link with backtrace (stack dump) support [show max N callers]\n"
+    "  -bt[N]       link with backtrace (stack dump) support [show max N "
+    "callers]\n"
 #endif
     "Misc. options:\n"
     "  -std=version define __STDC_VERSION__ according to version (c11/gnu11)\n"
@@ -88,11 +91,10 @@ static const char help[] =
     "  create def file : brim -impdef lib.dll [-v] [-o lib.def]\n"
 #endif
     "Discussion & bug reports:\n"
-    "  https://lists.nongnu.org/mailman/listinfo/tinycc-devel\n"
-    ;
+    "  https://lists.nongnu.org/mailman/listinfo/tinycc-devel\n";
 
 static const char help2[] =
-    "Brim "BRIM_VERSION" - More Options\n"
+    "Brim " BRIM_VERSION " - More Options\n"
     "Special options:\n"
     "  -P -P1                        with -E: no/alternative #line output\n"
     "  -dD -dM                       with -E: output #define directives\n"
@@ -102,18 +104,21 @@ static const char help2[] =
     "  -include file                 include 'file' above each input file\n"
     "  -nostdlib                     do not link with standard crt/libs\n"
     "  -isystem dir                  add 'dir' to system include path\n"
-    "  -static                       link to static libraries (not recommended)\n"
+    "  -static                       link to static libraries (not "
+    "recommended)\n"
     "  -dumpversion                  print version\n"
     "  -print-search-dirs            print search paths\n"
     "  -rstdin file                  with -run: use 'file' as custom stdin\n"
-    "  -dt                           with -run/-E: auto-define 'test_...' macros\n"
+    "  -dt                           with -run/-E: auto-define 'test_...' "
+    "macros\n"
     "Ignored options:\n"
     "  -arch -C --param -pedantic -pipe -s -traditional\n"
     "-W[no-]... warnings:\n"
     "  all                           turn on some (*) warnings\n"
     "  error[=warning]               stop after warning (any or specified)\n"
     "  write-strings                 strings are const\n"
-    "  unsupported                   warn about ignored options, pragmas, etc.\n"
+    "  unsupported                   warn about ignored options, pragmas, "
+    "etc.\n"
     "  implicit-function-declaration warn for missing prototype (*)\n"
     "  discarded-qualifiers          warn when const is dropped (*)\n"
     "-f[no-]... flags:\n"
@@ -123,7 +128,8 @@ static const char help2[] =
     "  leading-underscore            decorate extern symbols\n"
     "  ms-extensions                 allow anonymous struct in struct\n"
     "  dollars-in-identifiers        allow '$' in C symbols\n"
-    "  reverse-funcargs              evaluate function arguments right to left\n"
+    "  reverse-funcargs              evaluate function arguments right to "
+    "left\n"
     "  gnu89-inline                  'extern inline' is like 'static inline'\n"
     "  asynchronous-unwind-tables    create eh_frame section [on]\n"
     "  test-coverage                 create code coverage code\n"
@@ -156,7 +162,8 @@ static const char help2[] =
     "  -enable-new-dtags             set DT_RUNPATH instead of DT_RPATH\n"
     "  -soname=                      set DT_SONAME elf tag\n"
 #if defined(BRIM_TARGET_MACHO)
-    "  -install_name=                set DT_SONAME elf tag (soname macOS alias)\n"
+    "  -install_name=                set DT_SONAME elf tag (soname macOS "
+    "alias)\n"
 #else
     "  -Ipath, -dynamic-linker=path  set ELF interpreter to path\n"
 #endif
@@ -166,268 +173,262 @@ static const char help2[] =
     "Predefined macros:\n"
     "  brim -E -dM - < /dev/null\n"
 #endif
-    "See also the manual for more details.\n"
-    ;
+    "See also the manual for more details.\n";
 
-static const char version[] =
-    "brim version "BRIM_VERSION
+static const char version[] = "brim version " BRIM_VERSION
 #ifdef BRIM_GITHASH
-    " "BRIM_GITHASH
+                              " " BRIM_GITHASH
 #endif
-    " ("
+                              " ("
 #ifdef BRIM_TARGET_I386
-        "i386"
+                              "i386"
 #elif defined BRIM_TARGET_X86_64
-        "x86_64"
+                              "x86_64"
 #elif defined BRIM_TARGET_C67
-        "C67"
+                              "C67"
 #elif defined BRIM_TARGET_ARM
-        "ARM"
-# ifdef BRIM_ARM_EABI
-        " eabi"
-#  ifdef BRIM_ARM_HARDFLOAT
-        "hf"
-#  endif
-# endif
+                              "ARM"
+#ifdef BRIM_ARM_EABI
+                              " eabi"
+#ifdef BRIM_ARM_HARDFLOAT
+                              "hf"
+#endif
+#endif
 #elif defined BRIM_TARGET_ARM64
-        "AArch64"
+                              "AArch64"
 #elif defined BRIM_TARGET_RISCV64
-        "riscv64"
+                              "riscv64"
 #endif
 #ifdef BRIM_TARGET_PE
-        " Windows"
+                              " Windows"
 #elif defined(BRIM_TARGET_MACHO)
-        " Darwin"
+                              " Darwin"
 #elif TARGETOS_FreeBSD || TARGETOS_FreeBSD_kernel
-        " FreeBSD"
+                              " FreeBSD"
 #elif TARGETOS_OpenBSD
-        " OpenBSD"
+                              " OpenBSD"
 #elif TARGETOS_NetBSD
-        " NetBSD"
+                              " NetBSD"
 #else
-        " Linux"
+                              " Linux"
 #endif
-    ")\n"
-    ;
+                              ")\n";
 
-static void print_dirs(const char *msg, char **paths, int nb_paths)
-{
-    int i;
-    printf("%s:\n%s", msg, nb_paths ? "" : "  -\n");
-    for(i = 0; i < nb_paths; i++)
-        printf("  %s\n", paths[i]);
+static void print_dirs(const char *msg, char **paths, int nb_paths) {
+  int i;
+  printf("%s:\n%s", msg, nb_paths ? "" : "  -\n");
+  for (i = 0; i < nb_paths; i++)
+    printf("  %s\n", paths[i]);
 }
 
-static void print_search_dirs(BRIMState *s)
-{
-    printf("install: %s\n", s->brim_lib_path);
-    /* print_dirs("programs", NULL, 0); */
-    print_dirs("include", s->sysinclude_paths, s->nb_sysinclude_paths);
-    print_dirs("libraries", s->library_paths, s->nb_library_paths);
-    printf("libbrim1:\n  %s/%s\n", s->library_paths[0], CONFIG_BRIM_CROSSPREFIX BRIM_LIBBRIM1);
+static void print_search_dirs(BRIMState *s) {
+  printf("install: %s\n", s->brim_lib_path);
+  /* print_dirs("programs", NULL, 0); */
+  print_dirs("include", s->sysinclude_paths, s->nb_sysinclude_paths);
+  print_dirs("libraries", s->library_paths, s->nb_library_paths);
+  printf("libbrim1:\n  %s/%s\n", s->library_paths[0],
+         CONFIG_BRIM_CROSSPREFIX BRIM_LIBBRIM1);
 #ifdef BRIM_TARGET_UNIX
-    print_dirs("crt", s->crt_paths, s->nb_crt_paths);
-    printf("elfinterp:\n  %s\n",  s->elfint);
+  print_dirs("crt", s->crt_paths, s->nb_crt_paths);
+  printf("elfinterp:\n  %s\n", s->elfint);
 #endif
 }
 
-static void set_environment(BRIMState *s)
-{
-    char * path;
+static void set_environment(BRIMState *s) {
+  char *path;
 
-    path = getenv("C_INCLUDE_PATH");
-    if(path != NULL) {
-        brim_add_sysinclude_path(s, path);
-    }
-    path = getenv("CPATH");
-    if(path != NULL) {
-        brim_add_include_path(s, path);
-    }
-    path = getenv("LIBRARY_PATH");
-    if(path != NULL) {
-        brim_add_library_path(s, path);
-    }
+  path = getenv("C_INCLUDE_PATH");
+  if (path != NULL) {
+    brim_add_sysinclude_path(s, path);
+  }
+  path = getenv("CPATH");
+  if (path != NULL) {
+    brim_add_include_path(s, path);
+  }
+  path = getenv("LIBRARY_PATH");
+  if (path != NULL) {
+    brim_add_library_path(s, path);
+  }
 }
 
-static char *default_outputfile(BRIMState *s, const char *first_file)
-{
-    char buf[1024];
-    char *ext;
-    const char *name = "a";
+static char *default_outputfile(BRIMState *s, const char *first_file) {
+  char buf[1024];
+  char *ext;
+  const char *name = "a";
 
-    if (first_file && strcmp(first_file, "-"))
-        name = brim_basename(first_file);
-    if (strlen(name) + 4 >= sizeof buf)
-        name = "a";
-    strcpy(buf, name);
-    ext = brim_fileextension(buf);
+  if (first_file && strcmp(first_file, "-"))
+    name = brim_basename(first_file);
+  if (strlen(name) + 4 >= sizeof buf)
+    name = "a";
+  strcpy(buf, name);
+  ext = brim_fileextension(buf);
 #ifdef BRIM_TARGET_PE
-    if (s->output_type == BRIM_OUTPUT_DLL)
-        strcpy(ext, ".dll");
-    else
-    if (s->output_type == BRIM_OUTPUT_EXE)
-        strcpy(ext, ".exe");
-    else
+  if (s->output_type == BRIM_OUTPUT_DLL)
+    strcpy(ext, ".dll");
+  else if (s->output_type == BRIM_OUTPUT_EXE)
+    strcpy(ext, ".exe");
+  else
 #endif
-    if ((s->just_deps || s->output_type == BRIM_OUTPUT_OBJ) && !s->option_r && *ext)
-        strcpy(ext, ".o");
-    else
-        strcpy(buf, "a.out");
-    return brim_strdup(buf);
+      if ((s->just_deps || s->output_type == BRIM_OUTPUT_OBJ) && !s->option_r &&
+          *ext)
+    strcpy(ext, ".o");
+  else
+    strcpy(buf, "a.out");
+  return brim_strdup(buf);
 }
 
-static unsigned getclock_ms(void)
-{
+static unsigned getclock_ms(void) {
 #ifdef _WIN32
-    return GetTickCount();
+  return GetTickCount();
 #else
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return tv.tv_sec*1000 + (tv.tv_usec+500)/1000;
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return tv.tv_sec * 1000 + (tv.tv_usec + 500) / 1000;
 #endif
 }
 
-int main(int argc, char **argv)
-{
-    BRIMState *s, *s1;
-    int ret, opt, n = 0, t = 0, done;
-    unsigned start_time = 0, end_time = 0;
-    const char *first_file;
-    int argc0 = argc;
-    char **argv0 = argv;
-    FILE *ppfp = NULL;
+int main(int argc, char **argv) {
+  BRIMState *s, *s1;
+  int ret, opt, n = 0, t = 0, done;
+  unsigned start_time = 0, end_time = 0;
+  const char *first_file;
+  int argc0 = argc;
+  char **argv0 = argv;
+  FILE *ppfp = NULL;
 
 redo:
-    argc = argc0, argv = argv0;
-    s = s1 = brim_new();
-    opt = brim_parse_args(s, &argc, &argv);
+  argc = argc0, argv = argv0;
+  s = s1 = brim_new();
+  opt = brim_parse_args(s, &argc, &argv);
 
-    if (n == 0) {
-        ret = 0;
-        if (opt == OPT_HELP) {
-            fputs(help, stdout);
-            if (s->verbose)
-                goto help2;
-        } else if (opt == OPT_HELP2) {
-            help2: fputs(help2, stdout);
-        } else if (opt == OPT_M32 || opt == OPT_M64) {
-            ret = brim_tool_cross(argv, opt);
-        } else if (s->verbose)
-            printf("%s", version);
+  if (n == 0) {
+    ret = 0;
+    if (opt == OPT_HELP) {
+      fputs(help, stdout);
+      if (s->verbose)
+        goto help2;
+    } else if (opt == OPT_HELP2) {
+    help2:
+      fputs(help2, stdout);
+    } else if (opt == OPT_M32 || opt == OPT_M64) {
+      ret = brim_tool_cross(argv, opt);
+    } else if (s->verbose)
+      printf("%s", version);
 
-        if (opt == OPT_AR)
-            ret = brim_tool_ar(argc, argv);
+    if (opt == OPT_AR)
+      ret = brim_tool_ar(argc, argv);
 #ifdef BRIM_TARGET_PE
-        if (opt == OPT_IMPDEF)
-            ret = brim_tool_impdef(argc, argv);
+    if (opt == OPT_IMPDEF)
+      ret = brim_tool_impdef(argc, argv);
 #endif
-        if (opt == OPT_PRINT_DIRS) {
-            /* initialize search dirs */
-            set_environment(s);
-            brim_set_output_type(s, BRIM_OUTPUT_MEMORY);
-            print_search_dirs(s);
-        }
-        if (opt) {
-            if (opt < 0) err:
-                ret = 1;
-            brim_delete(s);
-            return ret;
-        }
-        if (s->nb_files == 0) {
-            brim_error_noabort("no input files");
-        } else if (s->output_type == BRIM_OUTPUT_PREPROCESS) {
-            if (s->outfile && 0!=strcmp("-",s->outfile)) {
-                ppfp = brim_fopen(s->outfile, "wb");
-                if (!ppfp)
-                    brim_error_noabort("could not write '%s'", s->outfile);
-            }
-        } else if (s->output_type == BRIM_OUTPUT_OBJ && !s->option_r) {
-            if (s->nb_libraries)
-                brim_error_noabort("cannot specify libraries with -c");
-            else if (s->nb_files > 1 && s->outfile)
-                brim_error_noabort("cannot specify output file with -c many files");
-        }
-        if (s->nb_errors)
-            goto err;
-        if (s->do_bench)
-            start_time = getclock_ms();
+    if (opt == OPT_PRINT_DIRS) {
+      /* initialize search dirs */
+      set_environment(s);
+      brim_set_output_type(s, BRIM_OUTPUT_MEMORY);
+      print_search_dirs(s);
     }
-
-    set_environment(s);
-    if (s->output_type == 0)
-        s->output_type = BRIM_OUTPUT_EXE;
-    ret = brim_set_output_type(s, s->output_type);
-    if (ppfp)
-        s->ppfp = ppfp;
-
-    if ((s->output_type == BRIM_OUTPUT_MEMORY
-      || s->output_type == BRIM_OUTPUT_PREPROCESS)
-        && (s->dflag & 16)) { /* -dt option */
-        if (t)
-            s->dflag |= 32;
-        s->run_test = ++t;
-        if (n)
-            --n;
+    if (opt) {
+      if (opt < 0)
+      err:
+        ret = 1;
+      brim_delete(s);
+      return ret;
     }
-
-    /* compile or add each files or library */
-    first_file = NULL;
-    while (0 == ret) {
-        struct filespec *f = s->files[n];
-        s->filetype = f->type;
-        if (f->type & AFF_TYPE_LIB) {
-            ret = brim_add_library(s, f->name);
-        } else {
-            if (1 == s->verbose)
-                printf("-> %s\n", f->name);
-            if (!first_file)
-                first_file = f->name;
-            ret = brim_add_file(s, f->name);
-        }
-        if (++n == s->nb_files)
-            break;
-        if (s->output_type == BRIM_OUTPUT_OBJ && !s->option_r)
-            break;
-    }
-
-    if (s->do_bench)
-        end_time = getclock_ms();
-
-    if (s->run_test) {
-        t = 0;
+    if (s->nb_files == 0) {
+      brim_error_noabort("no input files");
     } else if (s->output_type == BRIM_OUTPUT_PREPROCESS) {
-        ;
-    } else if (0 == ret) {
-        if (s->output_type == BRIM_OUTPUT_MEMORY) {
-#ifdef BRIM_IS_NATIVE
-            ret = brim_run(s, argc, argv);
-#endif
-        } else {
-            if (!s->outfile)
-                s->outfile = default_outputfile(s, first_file);
-            if (!s->just_deps)
-                ret = brim_output_file(s, s->outfile);
-            if (!ret && s->gen_deps)
-                gen_makedeps(s, s->outfile, s->deps_outfile);
-        }
+      if (s->outfile && 0 != strcmp("-", s->outfile)) {
+        ppfp = brim_fopen(s->outfile, "wb");
+        if (!ppfp)
+          brim_error_noabort("could not write '%s'", s->outfile);
+      }
+    } else if (s->output_type == BRIM_OUTPUT_OBJ && !s->option_r) {
+      if (s->nb_libraries)
+        brim_error_noabort("cannot specify libraries with -c");
+      else if (s->nb_files > 1 && s->outfile)
+        brim_error_noabort("cannot specify output file with -c many files");
     }
+    if (s->nb_errors)
+      goto err;
+    if (s->do_bench)
+      start_time = getclock_ms();
+  }
 
-    done = 1;
+  set_environment(s);
+  if (s->output_type == 0)
+    s->output_type = BRIM_OUTPUT_EXE;
+  ret = brim_set_output_type(s, s->output_type);
+  if (ppfp)
+    s->ppfp = ppfp;
+
+  if ((s->output_type == BRIM_OUTPUT_MEMORY ||
+       s->output_type == BRIM_OUTPUT_PREPROCESS) &&
+      (s->dflag & 16)) { /* -dt option */
     if (t)
-        done = 0; /* run more tests with -dt -run */
-    else if (ret) {
-        if (s->nb_errors)
-            ret = 1;
-        /* else keep the original exit code from brim_run() */
-    } else if (n < s->nb_files)
-        done = 0; /* compile more files with -c */
-    else if (s->do_bench)
-        brim_print_stats(s, end_time - start_time);
+      s->dflag |= 32;
+    s->run_test = ++t;
+    if (n)
+      --n;
+  }
 
-    brim_delete(s);
-    if (!done)
-        goto redo;
-    if (ppfp)
-        brim_fclose(ppfp);
-    return ret;
+  /* compile or add each files or library */
+  first_file = NULL;
+  while (0 == ret) {
+    struct filespec *f = s->files[n];
+    s->filetype = f->type;
+    if (f->type & AFF_TYPE_LIB) {
+      ret = brim_add_library(s, f->name);
+    } else {
+      if (1 == s->verbose)
+        printf("-> %s\n", f->name);
+      if (!first_file)
+        first_file = f->name;
+      ret = brim_add_file(s, f->name);
+    }
+    if (++n == s->nb_files)
+      break;
+    if (s->output_type == BRIM_OUTPUT_OBJ && !s->option_r)
+      break;
+  }
+
+  if (s->do_bench)
+    end_time = getclock_ms();
+
+  if (s->run_test) {
+    t = 0;
+  } else if (s->output_type == BRIM_OUTPUT_PREPROCESS) {
+    ;
+  } else if (0 == ret) {
+    if (s->output_type == BRIM_OUTPUT_MEMORY) {
+#ifdef BRIM_IS_NATIVE
+      ret = brim_run(s, argc, argv);
+#endif
+    } else {
+      if (!s->outfile)
+        s->outfile = default_outputfile(s, first_file);
+      if (!s->just_deps)
+        ret = brim_output_file(s, s->outfile);
+      if (!ret && s->gen_deps)
+        gen_makedeps(s, s->outfile, s->deps_outfile);
+    }
+  }
+
+  done = 1;
+  if (t)
+    done = 0; /* run more tests with -dt -run */
+  else if (ret) {
+    if (s->nb_errors)
+      ret = 1;
+    /* else keep the original exit code from brim_run() */
+  } else if (n < s->nb_files)
+    done = 0; /* compile more files with -c */
+  else if (s->do_bench)
+    brim_print_stats(s, end_time - start_time);
+
+  brim_delete(s);
+  if (!done)
+    goto redo;
+  if (ppfp)
+    brim_fclose(ppfp);
+  return ret;
 }
