@@ -3,12 +3,21 @@
 # Tiny C Compiler Makefile
 #
 
+ifeq ($(origin TOP)$(wildcard config.mak)$(if $(wildcard build/config.mak),,none),undefined)
+ DELEGATE = $(or $(MAKECMDGOALS),all)
+$(firstword $(DELEGATE)):
+	@$(MAKE) --no-print-directory -C build $(MAKECMDGOALS)
+$(filter-out $(firstword $(DELEGATE)),$(DELEGATE)):
+	@:
+.PHONY: $(DELEGATE)
+else
+
 ifndef TOP
  TOP = .
  INCLUDED = no
 endif
 
-ifeq ($(findstring $(MAKECMDGOALS),clean distclean),)
+ifeq ($(findstring $(MAKECMDGOALS),clean distclean fmt),)
  include $(TOP)/config.mak
 endif
 
@@ -492,7 +501,10 @@ distclean: clean
 	@rm -vf config.h config.mak config.texi
 	@rm -vf $(BRIMDOCS)
 
-.PHONY: all clean test tar tags ETAGS doc distclean install uninstall FORCE
+fmt:
+	@sh $(dir $(realpath $(firstword $(MAKEFILE_LIST))))fmt.sh
+
+.PHONY: all clean test tar tags ETAGS doc distclean install uninstall fmt FORCE
 
 help:
 	@echo "make"
@@ -535,3 +547,5 @@ help:
 
 # --------------------------------------------------------------------------
 endif # ($(INCLUDED),no)
+
+endif

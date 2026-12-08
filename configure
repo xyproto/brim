@@ -64,6 +64,11 @@ test -z "$CFLAGS" && CFLAGS="-Wall -O2"
 source_path=${0%configure}
 source_path=${source_path%/}
 
+if test -z "${source_path#.}" ; then
+  mkdir -p build && cd build && exec /bin/sh ../configure "$@"
+  exit 1
+fi
+
 # $1: --OPTNAME=VALUE [, $2: NAME to assign-to instead of OPTNAME]
 assign_opt() {
   set -- "${2:-${1%%=*}}" "${1#*=}"  # [--OPT]NAME VALUE
