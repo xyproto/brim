@@ -7,4 +7,5 @@
 * Calling an undeclared function is an error.
 * `defer stmt;` and `defer { ... }` run at scope exit, in reverse order, on every path out.
 * `defer` cannot `return` or `goto`, and nothing may jump past a `defer` into its scope.
+* `a orelse b` gives `a` unless it is zero or null, else `b`; `b` may also be `return`, `break`, `continue`, `goto` or a block that does not fall through.
 * `-fno-safe` turns off run-time checks and zeroing.

@@ -42,7 +42,7 @@ static void **sym_pools;
 static int nb_sym_pools;
 
 static Sym *all_cleanups, *pending_gotos, *defer_gotos;
-static int in_defer;
+static int in_defer, stmt_in_expr;
 static int local_scope;
 ST_DATA char debug_modes;
 
@@ -167,6 +167,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
                                    int has_init, int v, int scope);
 static int decl(int l);
 static void expr_eq(void);
+static void expr_cond(void);
 static void vpush_type_size(CType *type, int *a);
 static int is_compatible_unqualified_types(CType *type1, CType *type2);
 static inline int64_t expr_const64(void);
@@ -6675,141 +6676,185 @@ static int is_cond_bool(SValue *sv) {
   return 0;
 }
 
-static void expr_cond(void) {
-  int tt, u, r1, r2, rc, t1, t2, islv, c, g;
+static void expr_cond_rest(int g) {
+  int tt, u, r1, r2, rc, t1, t2, islv, c;
   SValue sv;
   CType type;
 
+  c = condition_3way();
+  tt = 0;
+  if (!g) {
+    if (c < 0) {
+      save_regs(1);
+      tt = gvtst(1, 0);
+    } else {
+      vpop();
+    }
+  } else if (c < 0) {
+    /* needed to avoid having different registers saved in
+       each branch */
+    save_regs(1);
+    gv_dup();
+    tt = gvtst(0, 0);
+  }
+
+  if (c == 0)
+    nocode_wanted++;
+  if (!g)
+    gexpr();
+
+  if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
+    mk_pointer(&vtop->type);
+  sv = *vtop; /* save value to handle it later */
+  vtop--;     /* no vpop so that FP stack is not flushed */
+
+  if (g) {
+    u = tt;
+  } else if (c < 0) {
+    u = gjmp(0);
+    gsym(tt);
+  } else
+    u = 0;
+
+  if (c == 0)
+    nocode_wanted--;
+  if (c == 1)
+    nocode_wanted++;
+  if (g != 2)
+    skip(':');
+  expr_cond();
+
+  if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
+    mk_pointer(&vtop->type);
+
+  /* cast operands to correct type according to ISOC rules */
+  if (!combine_types(&type, &sv, vtop, '?'))
+    type_incompatibility_error(
+        &sv.type, &vtop->type,
+        "type mismatch in conditional expression (have '%s' and '%s')");
+
+  if (c < 0 && is_cond_bool(vtop) && is_cond_bool(&sv)) {
+    /* optimize "if (f ? a > b : c || d) ..." for example, where normally
+       "a < b" and "c || d" would be forced to "(int)0/1" first, whereas
+       this code jumps directly to the if's then/else branches. */
+    t1 = gvtst(0, 0);
+    t2 = gjmp(0);
+    gsym(u);
+    vpushv(&sv);
+    /* combine jump targets of 2nd op with VT_CMP of 1st op */
+    gvtst_set(0, t1);
+    gvtst_set(1, t2);
+    gen_cast(&type);
+    //  brim_warning("two conditions expr_cond");
+    return;
+  }
+
+  /* keep structs lvalue by transforming `(expr ? a : b)` to `*(expr ? &a :
+     &b)` so that `(expr ? a : b).mem` does not error  with "lvalue expected"
+   */
+  islv = VT_STRUCT == (type.t & VT_BTYPE);
+
+  /* now we convert second operand */
+  if (c != 1) {
+    gen_cast(&type);
+    if (islv) {
+      mk_pointer(&vtop->type);
+      gaddrof();
+    }
+  }
+
+  rc = RC_TYPE(type.t);
+  /* for long longs, we use fixed registers to avoid having
+     to handle a complicated move */
+  if (USING_TWO_WORDS(type.t))
+    rc = RC_RET(type.t);
+
+  tt = r2 = 0;
+  if (c < 0) {
+    if (type.t != VT_VOID)
+      r2 = gv(rc);
+    tt = gjmp(0);
+  }
+  gsym(u);
+  if (c == 1)
+    nocode_wanted--;
+
+  /* this is horrible, but we must also convert first
+     operand */
+  if (c != 0) {
+    *vtop = sv;
+    gen_cast(&type);
+    if (islv) {
+      mk_pointer(&vtop->type);
+      gaddrof();
+    }
+  }
+
+  if (c < 0) {
+    if (type.t != VT_VOID) {
+      r1 = gv(rc);
+      move_reg(r2, r1, islv ? VT_PTR : type.t);
+      vtop->r = r2;
+    }
+    gsym(tt);
+  }
+
+  if (islv)
+    indir();
+}
+
+static void expr_cond(void) {
   expr_lor();
   if (tok == '?') {
     next();
-    c = condition_3way();
-    g = (tok == ':' && gnu_ext);
-    tt = 0;
-    if (!g) {
-      if (c < 0) {
-        save_regs(1);
-        tt = gvtst(1, 0);
-      } else {
-        vpop();
-      }
-    } else if (c < 0) {
-      /* needed to avoid having different registers saved in
-         each branch */
-      save_regs(1);
-      gv_dup();
-      tt = gvtst(0, 0);
-    }
+    expr_cond_rest(tok == ':' && gnu_ext);
+  }
+}
 
-    if (c == 0)
-      nocode_wanted++;
-    if (!g)
-      gexpr();
+static void orelse_stmt(void) {
+  int a, n, braces = tok == '{', ncw = nocode_wanted;
+  SValue *saved;
 
+  save_regs(1);
+  gv_dup();
+  a = gvtst(0, 0);
+  n = vtop - vstack + 1;
+  saved = brim_malloc(n * sizeof *saved);
+  memcpy(saved, vstack, n * sizeof *saved);
+  stmt_in_expr++;
+  block(0);
+  stmt_in_expr--;
+  if (!ncw && !(nocode_wanted & CODE_OFF_BIT))
+    brim_error("'orelse' block must not fall through");
+  vtop = vstack + n - 1;
+  memcpy(vstack, saved, n * sizeof *saved);
+  brim_free(saved);
+  if (!braces)
+    unget_tok(';');
+  gsym(a);
+}
+
+static void expr_orelse(void) {
+  expr_cond();
+  while (tok == TOK_ORELSE) {
     if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
       mk_pointer(&vtop->type);
-    sv = *vtop; /* save value to handle it later */
-    vtop--;     /* no vpop so that FP stack is not flushed */
-
-    if (g) {
-      u = tt;
-    } else if (c < 0) {
-      u = gjmp(0);
-      gsym(tt);
-    } else
-      u = 0;
-
-    if (c == 0)
-      nocode_wanted--;
-    if (c == 1)
-      nocode_wanted++;
-    skip(':');
-    expr_cond();
-
-    if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
-      mk_pointer(&vtop->type);
-
-    /* cast operands to correct type according to ISOC rules */
-    if (!combine_types(&type, &sv, vtop, '?'))
-      type_incompatibility_error(
-          &sv.type, &vtop->type,
-          "type mismatch in conditional expression (have '%s' and '%s')");
-
-    if (c < 0 && is_cond_bool(vtop) && is_cond_bool(&sv)) {
-      /* optimize "if (f ? a > b : c || d) ..." for example, where normally
-         "a < b" and "c || d" would be forced to "(int)0/1" first, whereas
-         this code jumps directly to the if's then/else branches. */
-      t1 = gvtst(0, 0);
-      t2 = gjmp(0);
-      gsym(u);
-      vpushv(&sv);
-      /* combine jump targets of 2nd op with VT_CMP of 1st op */
-      gvtst_set(0, t1);
-      gvtst_set(1, t2);
-      gen_cast(&type);
-      //  brim_warning("two conditions expr_cond");
-      return;
-    }
-
-    /* keep structs lvalue by transforming `(expr ? a : b)` to `*(expr ? &a :
-       &b)` so that `(expr ? a : b).mem` does not error  with "lvalue expected"
-     */
-    islv = VT_STRUCT == (type.t & VT_BTYPE);
-
-    /* now we convert second operand */
-    if (c != 1) {
-      gen_cast(&type);
-      if (islv) {
-        mk_pointer(&vtop->type);
-        gaddrof();
-      }
-    }
-
-    rc = RC_TYPE(type.t);
-    /* for long longs, we use fixed registers to avoid having
-       to handle a complicated move */
-    if (USING_TWO_WORDS(type.t))
-      rc = RC_RET(type.t);
-
-    tt = r2 = 0;
-    if (c < 0) {
-      if (type.t != VT_VOID)
-        r2 = gv(rc);
-      tt = gjmp(0);
-    }
-    gsym(u);
-    if (c == 1)
-      nocode_wanted--;
-
-    /* this is horrible, but we must also convert first
-       operand */
-    if (c != 0) {
-      *vtop = sv;
-      gen_cast(&type);
-      if (islv) {
-        mk_pointer(&vtop->type);
-        gaddrof();
-      }
-    }
-
-    if (c < 0) {
-      if (type.t != VT_VOID) {
-        r1 = gv(rc);
-        move_reg(r2, r1, islv ? VT_PTR : type.t);
-        vtop->r = r2;
-      }
-      gsym(tt);
-    }
-
-    if (islv)
-      indir();
+    if (!is_integer_btype(vtop->type.t & VT_BTYPE) &&
+        (vtop->type.t & VT_BTYPE) != VT_PTR && !is_float(vtop->type.t))
+      brim_error("'orelse' needs a pointer or arithmetic value");
+    next();
+    if (tok == '{' || tok == TOK_RETURN || tok == TOK_BREAK ||
+        tok == TOK_CONTINUE || tok == TOK_GOTO)
+      orelse_stmt();
+    else
+      expr_cond_rest(2);
   }
 }
 
 static void expr_eq(void) {
   int t;
 
-  expr_cond();
+  expr_orelse();
   if ((t = tok) == '=' || TOK_ASSIGN(t)) {
     test_lvalue();
     next();
@@ -7455,7 +7500,7 @@ again:
       gfunc_return(&func_vt);
     skip(';');
     /* jump unless last stmt in top-level block */
-    if (tok != '}' || local_scope != 1)
+    if (tok != '}' || local_scope != 1 || stmt_in_expr)
       rsym = gjmp(rsym);
     if (debug_modes)
       brim_tcov_block_end(brim_state, -1);

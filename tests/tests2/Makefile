@@ -109,6 +109,9 @@ endif
 163_defer_errors.test : FLAGS += -dt
 163_defer_errors.test : GEN = $(GEN-BRIM)
 164_defer.test : GEN = $(GEN-BRIM)
+165_orelse_errors.test : FLAGS += -dt
+165_orelse_errors.test : GEN = $(GEN-BRIM)
+166_orelse.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

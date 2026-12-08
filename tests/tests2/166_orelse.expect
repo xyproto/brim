@@ -1,0 +1,11 @@
+42 5 default 9
+loaded value
+1 -1
+got value
+cleanup 1
+failed
+cleanup 0
+2 -2
+2
+5
+2.5
