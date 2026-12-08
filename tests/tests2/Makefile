@@ -124,6 +124,7 @@ endif
 169_type_errors.test : GEN = $(GEN-BRIM)
 170_foreach.test : GEN = $(GEN-BRIM)
 27_sizeof.test : FLAGS += -Wno-format
+46_grep.test : FLAGS += -ffallthrough
 28_strings.test : FLAGS += -Wno-format
 35_sizeof.test : FLAGS += -Wno-format
 60_errors_and_warnings.test : FLAGS += -Wno-format
@@ -144,6 +145,10 @@ endif
 177_print.test : GEN = $(GEN-BRIM)
 178_print_errors.test : FLAGS += -dt
 178_print_errors.test : GEN = $(GEN-BRIM)
+179_switch.test : GEN = $(GEN-BRIM)
+180_switch_errors.test : FLAGS += -dt
+180_switch_errors.test : GEN = $(GEN-BRIM)
+181_go_struct.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

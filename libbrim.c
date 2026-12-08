@@ -1673,6 +1673,7 @@ static const FlagDef options_f[] = {
     {offsetof(BRIMState, gnu89_inline), 0, "gnu89-inline"},
     {offsetof(BRIMState, unwind_tables), 0, "asynchronous-unwind-tables"},
     {offsetof(BRIMState, unsafe), FD_INVERT, "safe"},
+    {offsetof(BRIMState, c_switch), 0, "fallthrough"},
     {0, 0, NULL}};
 
 static const FlagDef options_m[] = {

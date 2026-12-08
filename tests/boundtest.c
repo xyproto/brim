@@ -1,5 +1,5 @@
 #ifdef __BRIM__
-#pragma comment(option, "-Wno-format")
+#pragma comment(option, "-Wno-format -ffallthrough")
 #endif
 #include <stdlib.h>
 #include <stdio.h>

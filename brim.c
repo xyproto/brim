@@ -140,6 +140,7 @@ static const char help2[] =
     "  asynchronous-unwind-tables    create eh_frame section [on]\n"
     "  test-coverage                 create code coverage code\n"
     "  safe                          runtime checks and zeroed locals [on]\n"
+    "  fallthrough                   switch cases fall through as in C\n"
     "-m... target specific options:\n"
     "  ms-bitfields                  use MSVC bitfield layout\n"
 #ifdef BRIM_TARGET_ARM

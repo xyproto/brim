@@ -172,17 +172,21 @@ Language:
 * `a or b` gives `a` unless it is zero, null or an empty slice, else `b`. `b` may also be `return`, `break`, `continue`, `goto` or a block that does not fall through.
 * `const NAME = value;` declares a named integer or floating constant, typed by its value and usable wherever a constant is.
 * `cstr` is a built-in type for `const char *`.
+* `struct Name { ... }`, `union Name { ... }` and `enum Name { ... }` without a trailing `;` also declare `Name` as a type, as with `typedef`. The C syntax, with `;`, is unchanged.
+* A `case` in a `switch` ends with an implicit `break`. `fallthrough;` as the last statement of a case continues into the next case. Case labels with nothing between them share the code that follows them. `-ffallthrough` gives the C behaviour.
+* `break NAME;` and `continue NAME;` leave or continue the enclosing loop or `switch` labeled `NAME:`.
 * `print(...)` and `println(...)` print strings and values to standard output. `{{expr}}` in a string prints `expr`, formatted by its type, and `{{expr:spec}}` takes printf flags, width, precision and conversion.
 * Source files may use the `.b` extension.
 
 ### Keywords that may collide with C code
 
-Brim adds four keywords that existing C code may already use. Each one is only special where it could not have meant anything else in C:
+Brim adds five keywords that existing C code may already use. Each one is only special where it could not have meant anything else in C:
 
 * `const`: `const NAME = value;`, without a type, declares a named constant. In C this would be an implicit `int`, which is an error in Brim. `const int n = 1;` is an ordinary variable, as in C.
 * `or`: only an operator directly after an expression, so variables and functions named `or` still work. This might collide with `<iso646.h>`, which defines `or` as `||`, but `brim` (and `tcc`) does not come with `iso646.h` in the first place. It's a design decision to reserve `or` for Brim.
 * `cstr`: a built-in `typedef const char *cstr;` at file scope. A local variable named `cstr` shadows it, and a global variable named `cstr` is a redefinition of it.
 * `defer`: only starts a statement when followed by `{` or a name, so `defer = 1;` and `defer(x);` are still an assignment and a call. A deferred statement that starts with something else needs braces, as in `defer { *p = 0; }`.
+* `fallthrough`: only a statement when followed by `;`. Elsewhere it is an ordinary identifier.
 
 ### General info
 

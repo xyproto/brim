@@ -4,7 +4,7 @@
 #include "config.h"
 
 #ifdef __BRIM__
-#pragma comment(option, "-Wno-format")
+#pragma comment(option, "-Wno-format -ffallthrough")
 #endif
 
 /* identify the configured reference compiler in use */

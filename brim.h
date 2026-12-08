@@ -21,6 +21,10 @@
 #ifndef _BRIM_H
 #define _BRIM_H
 
+#ifdef __BRIM__
+#pragma comment(option, "-ffallthrough")
+#endif
+
 #define _GNU_SOURCE
 #define _DARWIN_C_SOURCE
 #include "config.h"
@@ -757,6 +761,7 @@ struct BRIMState {
   unsigned char char_is_unsigned;
   unsigned char leading_underscore;
   unsigned char unsafe;
+  unsigned char c_switch;
   unsigned char ms_extensions; /* allow nested named struct w/o identifier
                                   behave like unnamed */
   unsigned char dollars_in_identifiers; /* allows '$' char in identifiers */

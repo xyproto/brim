@@ -110,6 +110,7 @@ static struct switch_t {
   int nocode_wanted;
   int *bsym;
   struct scope *scope;
+  int stmt, fall, label_ind;
   struct switch_t *prev;
   SValue sv;
 } *cur_switch; /* current switch */
@@ -135,6 +136,13 @@ static struct scope {
   int *bsym, *csym;
   Sym *lstk, *llstk;
 } *cur_scope, *loop_scope, *root_scope;
+
+static struct labeled {
+  int v, *bsym, *csym;
+  struct scope *scope;
+  struct labeled *prev;
+} *cur_labeled;
+static int stmt_label;
 
 typedef struct {
   Section *sec;
@@ -171,7 +179,7 @@ static struct {
   AttributeDef ad;
   int v;
 } each;
-static void for_each(void);
+static void for_each(int label);
 static void expr_eq(void);
 static void expr_cond(void);
 static void struct_layout(CType *type, AttributeDef *ad);
@@ -460,6 +468,12 @@ ST_FUNC void brimgen_finish(BRIMState *s1) {
   all_cleanups = NULL;
   defer_gotos = NULL;
   in_defer = 0;
+  while (cur_labeled) {
+    struct labeled *l = cur_labeled->prev;
+    brim_free(cur_labeled);
+    cur_labeled = l;
+  }
+  stmt_label = 0;
   pending_gotos = NULL;
   nb_temp_local_vars = 0;
   global_label_stack = NULL;
@@ -4647,6 +4661,32 @@ static int in_range(long long n, int t) {
   return n >= -(long long)m - 1 && n <= (long long)m;
 }
 
+static Sym *body_sym;
+static int body_line, go_body;
+
+static int declarator_follows(void) {
+  int t = tok, n;
+  Sym *s;
+
+  if (t == '*' || t == '(')
+    return 1;
+  if (t < TOK_UIDENT)
+    return 0;
+  s = sym_find(t);
+  if (s && (s->type.t & VT_TYPEDEF))
+    return 0;
+  next();
+  n = tok;
+  unget_tok(t);
+  return n == '=' || n == ',' || n == ';' || n == '[';
+}
+
+static void end_body(Sym *s) {
+  body_sym = s;
+  body_line = file->line_num;
+  skip('}');
+}
+
 /* enum/struct/union declaration. u is VT_ENUM/VT_STRUCT/VT_UNION */
 static void struct_decl(CType *type, int u) {
   int v, c, size, align, flexible;
@@ -4656,6 +4696,7 @@ static void struct_decl(CType *type, int u) {
   CType type1, btype;
 
   memset(&ad, 0, sizeof ad);
+  body_sym = NULL;
   next();
   parse_attribute(&ad);
 
@@ -4745,7 +4786,7 @@ do_decl:
         if (tok == '}')
           break;
       }
-      skip('}');
+      end_body(s);
 
       if (bt) {
         t.t = bt;
@@ -4878,7 +4919,7 @@ do_decl:
         }
         skip(';');
       }
-      skip('}');
+      end_body(s);
       if (ss && (ss->type.t & VT_ARRAY) && !(ss->type.t & VT_VLA) &&
           ss->type.ref->c >= 0 && ss->type.ref->c <= 1)
         ss->type.ref->a.flexible = 1;
@@ -4916,6 +4957,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label) {
   CType type1;
 
   memset(ad, 0, sizeof(AttributeDef));
+  go_body = 0;
   type_found = 0;
   typespec_found = 0;
   t = VT_INT;
@@ -5012,6 +5054,11 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label) {
     case TOK_ENUM:
       struct_decl(&type1, VT_ENUM);
     basic_type2:
+      go_body = body_sym && body_sym == type1.ref && tok != ';' &&
+                file->line_num > body_line &&
+                (type1.ref->v & ~SYM_STRUCT) < SYM_FIRST_ANOM &&
+                !declarator_follows();
+      body_sym = NULL;
       u = type1.t;
       type->ref = type1.ref;
       goto basic_type1;
@@ -5170,6 +5217,8 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label) {
       break;
     }
     type_found = 1;
+    if (go_body)
+      break;
   }
 the_end:
   if (type_found && !typespec_found)
@@ -8381,20 +8430,47 @@ static void prev_scope_s(struct scope *o) {
 /* ------------------------------------------------------------------------- */
 /* call block from 'for do while' loops */
 
-static void lblock(int *bsym, int *csym) {
+static void lblock(int *bsym, int *csym, int label) {
   struct scope *lo = loop_scope, *co = cur_scope;
+  struct labeled *l = NULL;
   int *b = co->bsym, *c = co->csym;
   if (csym) {
     co->csym = csym;
     loop_scope = co;
   }
   co->bsym = bsym;
+  if (label) {
+    l = brim_malloc(sizeof *l);
+    *l = (struct labeled){label, bsym, csym, co, cur_labeled};
+    cur_labeled = l;
+  }
   block(0);
+  if (l) {
+    cur_labeled = l->prev;
+    brim_free(l);
+  }
   co->bsym = b;
   if (csym) {
     co->csym = c;
     loop_scope = lo;
   }
+}
+
+static void jump_label(int cont) {
+  struct labeled *l = cur_labeled;
+  int *j;
+
+  if (in_defer)
+    brim_error("'%s' inside 'defer'", cont ? "continue" : "break");
+  while (l && (l->v != tok || (cont && !l->csym)))
+    l = l->prev;
+  if (!l)
+    brim_error("invalid %s label '%s'", cont ? "continue" : "break",
+               get_tok_str(tok, NULL));
+  next();
+  leave_scope(l->scope);
+  j = cont ? l->csym : l->bsym;
+  *j = gjmp(*j);
 }
 
 static int each_local(CType *type) {
@@ -8406,7 +8482,7 @@ static int each_local(CType *type) {
   return loc;
 }
 
-static void for_each(void) {
+static void for_each(int label) {
   CType et, pt, at, vt = each.type;
   int byref, ploc, eloc, align, a, b, c, d;
   Sym *s;
@@ -8469,7 +8545,7 @@ static void for_each(void) {
     indir();
   vstore();
   vpop();
-  lblock(&a, &b);
+  lblock(&a, &b, label);
   d = gind();
   vset(&pt, VT_LOCAL | VT_LVAL, ploc);
   vdup();
@@ -8496,18 +8572,48 @@ static void gexpr_decl(void) {
   }
 }
 
+static int switch_direct(int flags) {
+  return cur_switch && (flags & STMT_COMPOUND) &&
+         cur_scope->prev == cur_switch->scope;
+}
+
+static void switch_stmt(int flags) {
+  if (switch_direct(flags)) {
+    if (cur_switch->fall)
+      brim_error("'fallthrough' must be the last statement of a case");
+    cur_switch->stmt = 1;
+  }
+}
+
+static void switch_label(int flags) {
+  struct switch_t *sw = cur_switch;
+
+  if (switch_direct(flags) && !sw->fall && !brim_state->c_switch &&
+      (sw->stmt || ind != sw->label_ind)) {
+    leave_scope(sw->scope);
+    *sw->bsym = gjmp(*sw->bsym);
+  }
+  sw->stmt = sw->fall = 0;
+}
+
 static void block(int flags) {
-  int a, b, c, d, e, t;
+  int a, b, c, d, e, t, label;
   struct scope o;
   Sym *s;
 
 again:
+  label = stmt_label;
+  stmt_label = 0;
   t = tok;
   /* If the token carries a value, next() might destroy it. Only with
      invalid code such as f(){"123"4;} */
-  if (TOK_HAS_VALUE(t))
+  if (TOK_HAS_VALUE(t)) {
+    switch_stmt(flags);
     goto expr;
+  }
   next();
+  if (t != TOK_CASE && t != TOK_DEFAULT && !(t >= TOK_UIDENT && tok == ':'))
+    switch_stmt(flags);
 
   if (debug_modes)
     brim_tcov_check_line(brim_state, 0), brim_tcov_block_begin(brim_state);
@@ -8538,7 +8644,7 @@ again:
     a = gvtst(1, 0);
     skip(')');
     b = 0;
-    lblock(&a, &b);
+    lblock(&a, &b, label);
     gjmp_addr(d);
     gsym_addr(b, d);
     gsym(a);
@@ -8611,6 +8717,16 @@ again:
   } else if (t == TOK_DEFER && (tok == '{' || tok >= TOK_IDENT)) {
     defer_save();
 
+  } else if (t == TOK_FALLTHROUGH && tok == ';') {
+    if (!switch_direct(flags))
+      brim_error("'fallthrough' must be the last statement of a case");
+    cur_switch->fall = 1;
+    next();
+
+  } else if ((t == TOK_BREAK || t == TOK_CONTINUE) && tok >= TOK_UIDENT) {
+    jump_label(t == TOK_CONTINUE);
+    skip(';');
+
   } else if (t == TOK_BREAK) {
     /* compute jump */
     if (!cur_scope->bsym)
@@ -8637,7 +8753,7 @@ again:
     if (tok != ';') {
       /* c99 for-loop init decl? */
       if ((a = decl(VT_JMP)) < 0) {
-        for_each();
+        for_each(label);
         goto for_end;
       }
       if (!a) {
@@ -8663,7 +8779,7 @@ again:
       gsym(e);
     }
     skip(')');
-    lblock(&a, &b);
+    lblock(&a, &b, label);
     gjmp_addr(d);
     gsym_addr(b, d);
     gsym(a);
@@ -8674,7 +8790,7 @@ again:
     new_scope_s(&o);
     a = b = 0;
     d = gind();
-    lblock(&a, &b);
+    lblock(&a, &b, label);
     gsym(b);
     skip(TOK_WHILE);
     skip('(');
@@ -8705,7 +8821,10 @@ again:
     sw->sv = *vtop--; /* save switch value */
     a = 0;
     b = gjmp(0); /* jump to first case */
-    lblock(&a, NULL);
+    sw->label_ind = ind;
+    lblock(&a, NULL, label);
+    if (sw->fall)
+      brim_error("cannot fall through the final case in switch");
     a = gjmp(a); /* add implicit break */
     /* case lookup */
     gsym(b);
@@ -8741,9 +8860,11 @@ again:
       if (case_cmp(cr->v2, cr->v1) < 0)
         brim_warning("empty case range");
     }
+    switch_label(flags);
     /* case and default are unreachable from a switch under nocode_wanted */
     if (!cur_switch->nocode_wanted)
       cr->ind = gind();
+    cur_switch->label_ind = ind;
     cr->line = file->line_num;
     check_jump_past_defer(cur_switch->scope->cl.s, cur_scope->cl.s);
     skip(':');
@@ -8754,7 +8875,9 @@ again:
       expect("switch");
     if (cur_switch->def_sym)
       brim_error("too many 'default'");
+    switch_label(flags);
     cur_switch->def_sym = cur_switch->nocode_wanted ? -1 : gind();
+    cur_switch->label_ind = ind;
     check_jump_past_defer(cur_switch->scope->cl.s, cur_scope->cl.s);
     skip(':');
     goto block_after_label;
@@ -8828,6 +8951,7 @@ again:
       s->jind = gind();
       s->cleanupstate = cur_scope->cl.s;
       check_forward_gotos(s);
+      stmt_label = t;
 
     block_after_label:
       /* Accept attributes after labels (e.g. 'unused') */
@@ -10266,6 +10390,13 @@ static int decl(int l) {
       }
     }
 
+    if (go_body && (l == VT_CONST || l == VT_LOCAL) &&
+        !(btype.t & (VT_STORAGE | VT_CONSTANT | VT_VOLATILE))) {
+      go_body = 0;
+      btype.t |= VT_TYPEDEF;
+      unget_tok(';');
+      unget_tok(btype.ref->v & ~SYM_STRUCT);
+    }
     if (tok == ';') {
       if ((btype.t & VT_BTYPE) == VT_STRUCT &&
           (btype.ref->v & ~SYM_STRUCT) < SYM_FIRST_ANOM)

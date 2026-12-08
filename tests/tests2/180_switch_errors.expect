@@ -1,0 +1,26 @@
+[test_fallthrough_last]
+180_switch_errors.c:4: error: cannot fall through the final case in switch
+
+[test_fallthrough_not_last]
+180_switch_errors.c:7: error: 'fallthrough' must be the last statement of a case
+
+[test_fallthrough_nested]
+180_switch_errors.c:10: error: 'fallthrough' must be the last statement of a case
+
+[test_fallthrough_outside]
+180_switch_errors.c:13: error: 'fallthrough' must be the last statement of a case
+
+[test_unknown_label]
+180_switch_errors.c:16: error: invalid break label 'NOPE'
+
+[test_continue_switch]
+180_switch_errors.c:19: error: invalid continue label 'S'
+
+[test_label_not_enclosing]
+180_switch_errors.c:22: error: invalid break label 'L'
+
+[test_label_on_statement]
+180_switch_errors.c:25: error: invalid break label 'L'
+
+[test_break_in_defer]
+180_switch_errors.c:28: error: 'break' inside 'defer'
