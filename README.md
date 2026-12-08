@@ -22,6 +22,7 @@ This example program demonstrates the differences from regular C:
 typedef struct { float x, y; } Vec2;
 
 // static int *dangling(void) { int x; return &x; }   error: function returns address of local variable
+// static int lucky(int n) { if (n == 7) return 1; }  error: function might return no value: 'lucky'
 
 static float total(const float v[:])                 // a slice: .ptr and .len
 {

@@ -7271,7 +7271,8 @@ static void check_func_return(void) {
     vpushi(0);
     gfunc_return(&func_vt);
   } else {
-    brim_warning("function might return no value: '%s'", funcname);
+    brim_warning_c(warn_return_type)("function might return no value: '%s'",
+                                     funcname);
   }
 }
 

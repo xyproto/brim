@@ -5,7 +5,7 @@
 * Local variables without an initializer start out zeroed, unless marked `__attribute__((uninitialized))`.
 * Returning the address of a local variable is an error.
 * Calling an undeclared function is an error.
-* Pointer/integer conversions without a cast, incompatible pointer types, mismatched `return` and implicit `int` are errors; `-Wno-error=<name>` makes one a warning.
+* Pointer/integer conversions without a cast, incompatible pointer types, mismatched `return`, falling off the end of a non-`void` function and implicit `int` are errors; `-Wno-error=<name>` makes one a warning.
 * `defer stmt;` and `defer { ... }` run at scope exit, in reverse order, on every path out.
 * `defer` cannot `return` or `goto`, and nothing may jump past a `defer` into its scope.
 * `a orelse b` gives `a` unless it is zero or null, else `b`; `b` may also be `return`, `break`, `continue`, `goto` or a block that does not fall through.

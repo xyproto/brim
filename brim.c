@@ -123,6 +123,7 @@ static const char help2[] =
     "  int-conversion                pointer/integer without a cast [error]\n"
     "  incompatible-pointer-types    mismatched pointer types [error]\n"
     "  return-mismatch               return without value or of void [error]\n"
+    "  return-type                   falling off a non-void function [error]\n"
     "  implicit-int                  type defaults to int [error]\n"
     "-f[no-]... flags:\n"
     "  unsigned-char                 default char is unsigned\n"

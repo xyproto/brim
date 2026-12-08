@@ -777,6 +777,7 @@ struct BRIMState {
   unsigned char warn_int_conversion;
   unsigned char warn_incompatible_pointer_types;
   unsigned char warn_return_mismatch;
+  unsigned char warn_return_type;
   unsigned char warn_implicit_int;
 #define WARN_ON 1         /* warning is on (-Woption) */
   unsigned char warn_num; /* temp var for brim_warning_c() */

@@ -24,6 +24,18 @@ void f(float *fp, long n) {
   g(fp);
 }
 
+#elif defined test_missing_return
+int f(int x) {
+    if (x)
+        return 1;
+}
+int g(int x) {
+    switch (x) {
+    case 1:
+        return 1;
+    }
+}
+
 #elif defined test_downgrade
 #pragma comment(option, "-Wno-error=incompatible-pointer-types")
 float *f(int *p) { return p; }
@@ -36,4 +48,18 @@ int *n(void) { return NULL; }
 long c(int *p) { return (long)p; }
 float *d(int *p) { return (float *)p; }
 void e(void) { return; }
+int s(int x) {
+    switch (x) {
+    case 1:
+        return 1;
+    default:
+        return 0;
+    }
+}
+int l(int x) {
+    for (;;)
+        if (x)
+            return x;
+}
+int main(void) {}
 #endif
