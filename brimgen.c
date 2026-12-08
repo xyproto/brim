@@ -4197,6 +4197,10 @@ redo:
         case TOK_NODEBUG2:
             ad->a.nodebug = 1;
             break;
+        case TOK_UNINITIALIZED1:
+        case TOK_UNINITIALIZED2:
+            ad->uninitialized = 1;
+            break;
         case TOK_USED1:
         case TOK_USED2:
         case TOK_UNUSED1:
@@ -7804,6 +7808,53 @@ static void init_assert(init_params *p, int offset)
 #endif
 
 /* put zeros for variable based init */
+static int is_aggregate(CType *type)
+{
+    return (type->t & VT_ARRAY) || (type->t & VT_BTYPE) == VT_STRUCT;
+}
+
+static void zero_local(CType *type, int addr, int size, int align)
+{
+    static const int wtype[] = { VT_BYTE, VT_SHORT, 0, VT_INT, 0, 0, 0, VT_LLONG };
+    CType ct;
+    int ofs, w;
+
+    if (!is_aggregate(type)) {
+        ct = *type;
+        ct.t &= ~VT_CONSTANT;
+        vset(&ct, VT_LOCAL | VT_LVAL, addr);
+        vpushi(0);
+        if ((ct.t & VT_BTYPE) == VT_PTR)
+            vtop->type = ct;
+        else
+            gen_cast(&ct);
+        vstore();
+        vpop();
+    } else if (size > 16 * PTR_SIZE) {
+        vpush_helper_func(TOK_memset);
+        vseti(VT_LOCAL, addr);
+        vpushi(0);
+        vpushs(size);
+#if defined BRIM_TARGET_ARM && defined BRIM_ARM_EABI
+        vswap();
+#endif
+        gfunc_call(3);
+    } else {
+        w = align < PTR_SIZE ? align : PTR_SIZE;
+        ct.ref = NULL;
+        for (ofs = 0; ofs < size; ofs += w) {
+            while (w > size - ofs)
+                w >>= 1;
+            ct.t = wtype[w - 1];
+            vset(&ct, VT_LOCAL | VT_LVAL, addr + ofs);
+            vpushi(0);
+            gen_cast(&ct);
+            vstore();
+            vpop();
+        }
+    }
+}
+
 static void init_putz(init_params *p, unsigned long c, int size)
 {
     init_assert(p, c + size);
@@ -8578,6 +8629,8 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             loc -= align;
         }
 #endif
+        if (!has_init && v && is_aggregate(type) && align < PTR_SIZE && size >= PTR_SIZE)
+            align = PTR_SIZE;
         loc = (loc - size) & -align;
         addr = loc;
         p.local_offset = addr + size;
@@ -8607,6 +8660,9 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 	    }
 
             sym->a = ad->a;
+            if (!has_init && !(type->t & VT_VLA) && (r & VT_VALMASK) == VT_LOCAL
+                && !ad->uninitialized && runtime_checks())
+                zero_local(type, addr, size, align);
         } else {
             /* push local reference */
             vset(type, r, addr);
@@ -8721,6 +8777,16 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         gen_vla_sp_save(addr);
         cur_scope->vla.loc = addr;
         cur_scope->vla.num++;
+        if (!ad->uninitialized && runtime_checks()) {
+            vpush_helper_func(TOK_memset);
+            vset(&char_pointer_type, VT_LOCAL | VT_LVAL, addr);
+            vpushi(0);
+            vpush_type_size(type, &a);
+#if defined BRIM_TARGET_ARM && defined BRIM_ARM_EABI
+            vswap();
+#endif
+            gfunc_call(3);
+        }
     } else if (has_init) {
  do_init:
         p.sec = sec;

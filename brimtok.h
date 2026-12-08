@@ -125,6 +125,8 @@
      DEF(TOK_FORMAT2, "__format__")
      DEF(TOK_NODEBUG1, "nodebug")
      DEF(TOK_NODEBUG2, "__nodebug__")
+     DEF(TOK_UNINITIALIZED1, "uninitialized")
+     DEF(TOK_UNINITIALIZED2, "__uninitialized__")
      DEF(TOK_CDECL1, "cdecl")
      DEF(TOK_CDECL2, "__cdecl")
      DEF(TOK_CDECL3, "__cdecl__")

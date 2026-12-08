@@ -103,6 +103,7 @@ endif
 159_bounds_errors.test : FLAGS += -dt
 159_bounds_errors.test : GEN = $(GEN-BRIM)
 160_bounds_panic.test : GEN = $(GEN-BRIM)
+161_zero_init.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 
