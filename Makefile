@@ -3,9 +3,10 @@
 # Tiny C Compiler Makefile
 #
 
-ifeq ($(origin TOP)$(wildcard config.mak)$(if $(wildcard build/config.mak),,none),undefined)
- DELEGATE = $(or $(MAKECMDGOALS),all)
+DELEGATE = $(or $(MAKECMDGOALS),all)
+ifeq ($(origin TOP)$(wildcard config.mak)$(if $(wildcard build/config.mak)$(filter-out clean distclean fmt,$(DELEGATE)),,none),undefined)
 $(firstword $(DELEGATE)):
+	@test -f build/config.mak || $(SHELL) ./configure
 	@$(MAKE) --no-print-directory -C build $(MAKECMDGOALS)
 $(filter-out $(firstword $(DELEGATE)),$(DELEGATE)):
 	@:
