@@ -90,8 +90,7 @@ static const char help[] =
 #ifdef BRIM_TARGET_PE
     "  create def file : brim -impdef lib.dll [-v] [-o lib.def]\n"
 #endif
-    "Discussion & bug reports:\n"
-    "  https://lists.nongnu.org/mailman/listinfo/tinycc-devel\n";
+    ;
 
 static const char help2[] =
     "Brim " BRIM_VERSION " - More Options\n"
@@ -180,7 +179,7 @@ static const char help2[] =
     "Predefined macros:\n"
     "  brim -E -dM - < /dev/null\n"
 #endif
-    "See also the manual for more details.\n";
+    "See also brim(1).\n";
 
 static const char version[] = "brim version " BRIM_VERSION
 #ifdef BRIM_GITHASH

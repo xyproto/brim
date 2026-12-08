@@ -1150,7 +1150,8 @@ static int guess_filetype(const char *filename) {
         filetype = AFF_TYPE_ASMPP;
       else if (!strcmp(ext, "s"))
         filetype = AFF_TYPE_ASM;
-      else if (!PATHCMP(ext, "c") || !PATHCMP(ext, "h") || !PATHCMP(ext, "i"))
+      else if (!PATHCMP(ext, "c") || !PATHCMP(ext, "b") || !PATHCMP(ext, "h") ||
+               !PATHCMP(ext, "i"))
         filetype = AFF_TYPE_C;
       else
         filetype |= AFF_TYPE_BIN;

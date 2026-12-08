@@ -9,14 +9,12 @@ set CC=gcc -O2 -Wall
 set /p VERSION= < ..\VERSION
 set BRIMDIR=
 set BINDIR=
-set DOC=no
 set TX=
 set SELF=%~nx0
 goto :a0
 
 :a2
 shift
-:a3
 shift
 :a0
 if not (%1)==(-c) goto :a1
@@ -28,7 +26,6 @@ if (%1)==(-t) set T=%2&& goto :a2
 if (%1)==(-v) set VERSION=%~2&& goto :a2
 if (%1)==(-i) set BRIMDIR=%2&& goto :a2
 if (%1)==(-b) set BINDIR=%2&& goto :a2
-if (%1)==(-d) set DOC=yes&& goto :a3
 if (%1)==(-x) set TX=%2&& goto :a2
 if (%1)==() goto :p1
 
@@ -42,7 +39,6 @@ echo   -x target            build brim cross-compiler for target
 echo   -v "version"         set brim version
 echo   -i brimdir            install brim into brimdir
 echo   -b bindir            but install brim.exe and libbrim.dll into bindir
-echo   -d                   create brim-doc.html too (needs makeinfo)
 echo   -clean               delete all previously produced files and directories
 echo   supported targets    i386 x86_64 arm64
 exit /B 1
@@ -54,7 +50,7 @@ exit /B 1
 set LOG=echo
 %LOG% removing files:
 for %%f in (*brim.exe libbrim.dll lib\*.a) do call :del_file %%f
-for %%f in (..\config.h ..\config.texi) do call :del_file %%f
+for %%f in (..\config.h) do call :del_file %%f
 for %%f in (include\*.h) do @if exist ..\%%f call :del_file %%f
 for %%f in (include\brimlib.h examples\libbrim_test.c) do call :del_file %%f
 for %%f in (lib\*.o *.o *.obj *.def *.pdb *.lib *.exp *.ilk) do call :del_file %%f
@@ -160,12 +156,6 @@ if exist libbrim.dll .\brim -impdef libbrim.dll -o libbrim\libbrim.def
 
 :lib
 @call :make_lib %TX% || goto :the_end
-
-:brim-doc.html
-@if not (%DOC%)==(yes) goto :doc-done
-echo>..\config.texi @set VERSION %VERSION%
-cmd /c makeinfo --html --no-split ../brim-doc.texi -o doc/brim-doc.html
-:doc-done
 
 :files_done
 for %%f in (*.o *.def) do @del %%f

@@ -22,7 +22,7 @@ This example program demonstrates the differences from regular C:
 typedef struct { float x, y; } Vec2;
 
 // static int *dangling(void) { int x; return &x; }   error: function returns address of local variable
-// static int lucky(int n) { if (n == 7) return 1; }  error: function might return no value: 'lucky'
+// static int lucky(int n) { if (n == 7) return 1; }  error: control reaches end of non-void function 'lucky'
 
 static float total(const float v[:])                 // a slice: .ptr and .len
 {
@@ -55,8 +55,11 @@ int main(void)
     for (float *s : speeds)                          // a pointer to the element edits in place
         *s *= 2;
     int lives = atoi(getenv("LIVES") orelse "3");    // orelse with a fallback value
-    printf("lives: %d, speed: %g, middle: %g\n", lives,
-           total(speeds), total(speeds[1:4]));       // arrays become slices; [lo:hi] slices
+    Vec2 *trail = malloc(lives * sizeof *trail)      // overflow checked: LIVES=-1 panics
+        orelse return EXIT_FAILURE;
+    defer free(trail);
+    printf("lives: %d of %zu, speed: %g, middle: %g\n", lives, speeds.len,
+           total(speeds), total(speeds[1:4]));       // arrays have .len and become slices
 
     if (first_line("/etc/hostname", line) > 0)
         printf("host: %s", line);

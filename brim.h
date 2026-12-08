@@ -1061,6 +1061,7 @@ struct filespec {
 #define VT_NONCONST                                                            \
   0x1000 /* VT_CONST, but not an (C standard) integer                          \
             constant expression */
+#define VT_SIZEOF 0x2000
 #define VT_MUSTBOUND                                                           \
   0x4000 /* bound checking must be done before                                 \
             dereferencing value */

@@ -137,9 +137,7 @@ ifeq ($(INCLUDED),no)
 
 PROGS = brim$(EXESUF)
 BRIMLIBS = $(LIBBRIMDEF) $(LIBBRIM) $(LIBBRIM1)
-BRIMDOCS = brim.1 brim-doc.html brim-doc.info
-
-all: $(PROGS) $(BRIMLIBS) $(BRIMDOCS)
+all: $(PROGS) $(BRIMLIBS)
 
 # cross compiler targets to build
 BRIM_X = i386 x86_64 i386-win32 x86_64-win32 x86_64-osx arm arm64 arm64-win32 arm-wince c67
@@ -345,24 +343,7 @@ FORCE:
 # some versions of gnu-make do not recognize 'command' as a shell builtin
 WHICH = sh -c 'command -v $1'
 
-run-if = $(if $(shell $(call WHICH,$1)),$S $1 $2,@echo "(skipping $@ - no $1)")
 S = $(if $(findstring yes,$(SILENT)),@$(info * $@))
-
-# --------------------------------------------------------------------------
-# documentation and man page
-brim-doc.html: brim-doc.texi
-	$(call run-if,makeinfo,--no-split --html --number-sections -o $@ $<)
-
-brim-doc.info: brim-doc.texi
-	$(call run-if,makeinfo,$< || true)
-
-brim.1 : brim-doc.pod
-	$(call run-if,pod2man,--section=1 --center="Tiny C Compiler" \
-		--release="$(VERSION)" $< >$@)
-%.pod : %.texi
-	$(call run-if,perl,$(TOPSRC)/texi2pod.pl $< $@)
-
-doc : $(BRIMDOCS)
 
 # --------------------------------------------------------------------------
 # install
@@ -391,9 +372,7 @@ install-unx:
 	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/include")
 	$(call $(if $(findstring .so,$(LIBBRIM)),IBw,IFw),$(LIBBRIM),"$(libdir)")
 	$(call IF,$(TOPSRC)/libbrim.h,"$(includedir)")
-	$(call IFw,brim.1,"$(mandir)/man1")
-	$(call IFw,brim-doc.info,"$(infodir)")
-	$(call IFw,brim-doc.html,"$(docdir)")
+	$(call IF,$(TOPSRC)/brim.1,"$(mandir)/man1")
 ifneq "$(wildcard $(LIBBRIM1_W))" ""
 	$(call IFw,$(TOPSRC)/win32/lib/*.def $(LIBBRIM1_W),"$(brimdir)/win32/lib")
 	$(call IR,$(TOPSRC)/win32/include,"$(brimdir)/win32/include")
@@ -405,8 +384,7 @@ uninstall-unx:
 	@rm -fv $(addprefix "$(bindir)/",$(PROGS) $(PROGS_CROSS))
 	@rm -fv $(addprefix "$(libdir)/", libbrim*.a libbrim*.so libbrim.dylib)
 	@rm -fv $(addprefix "$(includedir)/", libbrim.h)
-	@rm -fv "$(mandir)/man1/brim.1" "$(infodir)/brim-doc.info"
-	@rm -fv "$(docdir)/brim-doc.html"
+	@rm -fv "$(mandir)/man1/brim.1"
 	@rm -frv "$(brimdir)"
 
 # install progs & libs on windows
@@ -420,7 +398,7 @@ install-win:
 	$(call IR,$(TOPSRC)/win32/examples,"$(brimdir)/examples")
 	$(call IF,$(TOPSRC)/tests/libbrim_test.c,"$(brimdir)/examples")
 	$(call IFw,$(TOPSRC)/libbrim.h libbrim.def libbrim.a,"$(libdir)")
-	$(call IFw,$(TOPSRC)/win32/brim-win32.txt brim-doc.html,"$(docdir)")
+	$(call IFw,$(TOPSRC)/win32/brim-win32.txt,"$(docdir)")
 ifneq "$(wildcard $(LIBBRIM1_U))" ""
 	$(call IFw,$(LIBBRIM1_U),"$(brimdir)/lib")
 	$(call IF,$(TOPSRC)/include/*.h $(TOPSRC)/brimlib.h,"$(brimdir)/lib/include")
@@ -448,14 +426,11 @@ tags : ; ctags $(TAGFILES)
 # cannot have both tags and TAGS on windows
 ETAGS : ; etags $(TAGFILES)
 
-# create release tarball from *current* git branch (including brim-doc.html
-# and converting two files to CRLF)
+# create release tarball from *current* git branch (converting two files to CRLF)
 BRIM-VERSION = brim-$(VERSION)
-BRIM-VERSION = tinycc-mob-$(shell git rev-parse --short=7 HEAD)
-tar:    brim-doc.html
+tar:
 	mkdir -p $(BRIM-VERSION)
 	( cd $(BRIM-VERSION) && git --git-dir ../.git checkout -f )
-	cp brim-doc.html $(BRIM-VERSION)
 	for f in brim-win32.txt build-brim.bat ; do \
 	    cat win32/$$f | sed 's,\(.*\),\1\r,g' > $(BRIM-VERSION)/win32/$$f ; \
 	done
@@ -493,13 +468,12 @@ test-install: $(BRIMDEFS_H)
 clean:
 	@rm -f brim *-brim brim_p brim_c brim_s
 	@rm -f tags ETAGS *.o *.a *.so* *.out *.log lib*.def *.exe *.dll
-	@rm -f a.out *.dylib *_.h *.pod *.tcov
+	@rm -f a.out *.dylib *_.h *.tcov
 	@$(MAKE) -s -C lib $@
 	@$(MAKE) -s -C tests $@
 
 distclean: clean
-	@rm -vf config.h config.mak config.texi
-	@rm -vf $(BRIMDOCS)
+	@rm -vf config.h config.mak
 
 fmt:
 	@sh $(dir $(realpath $(firstword $(MAKEFILE_LIST))))fmt.sh

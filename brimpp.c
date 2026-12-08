@@ -3549,8 +3549,14 @@ static void putdefs(CString *cs, const char *p) {
 }
 
 static void brim_predefs(BRIMState *s1, CString *cs, int is_asm) {
-  cstr_printf(cs, "#define __TINYC__ 9%.2s\n", &BRIM_VERSION[4]);
-  cstr_printf(cs, "#define __BRIM__ 9%.2s\n", &BRIM_VERSION[4]);
+  const char *v = BRIM_VERSION;
+  int n = 0, i, d;
+
+  for (i = 0; i < 3; i++, n = n * 100 + d, v += *v == '.')
+    for (d = 0; isnum(*v); v++)
+      d = d * 10 + *v - '0';
+  cstr_printf(cs, "#define __TINYC__ 928\n");
+  cstr_printf(cs, "#define __BRIM__ %d\n", n);
   putdefs(cs, target_machine_defs);
   putdefs(cs, target_os_defs);
 

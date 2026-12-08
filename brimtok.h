@@ -230,6 +230,7 @@ DEF(TOK_option, "option")
 /* builtin functions or variables */
 DEF(TOK___brim_panic_bounds, "__brim_panic_bounds")
 DEF(TOK___brim_panic_slice, "__brim_panic_slice")
+DEF(TOK___brim_panic_overflow, "__brim_panic_overflow")
 DEF(TOK_printf, "printf")
 DEF(TOK_fprintf, "fprintf")
 DEF(TOK_dprintf, "dprintf")

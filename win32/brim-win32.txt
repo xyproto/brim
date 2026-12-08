@@ -3,7 +3,7 @@
     ======
 
     This file contains specific information for usage of TinyCC
-    under MS-Windows.  See brim-doc.html to have all the features.
+    under MS-Windows.  See brim(1) to have all the features.
 
 
     Installation from the binary ZIP package:

@@ -734,8 +734,6 @@ elif test -z "$quiet"; then
     echo "config.h is unchanged"
 fi
 
-echo "@set VERSION $version" > config.texi
-
 rm -f $TMPN* $CONFTEST
 
 # ---------------------------------------------------------------------------

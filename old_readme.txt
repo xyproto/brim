@@ -81,7 +81,7 @@ when doing 'make test'.
 
 4) Full Documentation
 
-Please read brim-doc.html to have all the features of BRIM.  Additional
+Please read brim(1) to have all the features of BRIM.  Additional
 information for the Windows port is in brim-win32.txt.
 
 License:

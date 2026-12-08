@@ -177,6 +177,7 @@ static void expr_cond(void);
 static void struct_layout(CType *type, AttributeDef *ad);
 static int is_slice(CType *type);
 static void slice_coerce(CType *dt);
+static void array_len(void);
 static int points_local(SValue *sv);
 static void vpush_type_size(CType *type, int *a);
 static int is_compatible_unqualified_types(CType *type1, CType *type2);
@@ -3136,6 +3137,54 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op) {
 }
 
 /* generic gen_op: handles types problems */
+static int is_const(SValue *sv) {
+  return (sv->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST;
+}
+
+static int size_check(int op, int t) {
+  int tag = (vtop[-1].r | vtop->r) & VT_SIZEOF;
+  uint64_t max = PTR_SIZE == 8 ? ~(uint64_t)0 : 0xffffffff, a, b;
+
+  vtop[-1].r &= ~VT_SIZEOF;
+  vtop->r &= ~VT_SIZEOF;
+  if (!tag || (op != '*' && op != '+') || !(t & VT_UNSIGNED) ||
+      btype_size(t & VT_BTYPE) != PTR_SIZE)
+    return 0;
+  if (is_const(vtop - 1) && !is_const(vtop))
+    vswap();
+  if (is_const(vtop - 1)) {
+    a = vtop[-1].c.i & max;
+    b = vtop->c.i & max;
+    if (op == '*' ? b && a > max / b : a > max - b)
+      brim_error("size calculation overflows");
+    return tag;
+  }
+  if (!runtime_checks())
+    return tag;
+  vswap();
+  gv(RC_INT);
+  vswap();
+  if (!is_const(vtop))
+    gv(RC_INT);
+  vpushv(vtop - 1);
+  vpushv(vtop - 1);
+  vpushi(op);
+  vpushv(vtop - 2);
+  vpushs(max);
+  vpushv(vtop - 3);
+  if (op == '*') {
+    vdup();
+    vpushs(0);
+    gen_op(TOK_EQ);
+    gen_op('+');
+    gen_op(TOK_UDIV);
+  } else
+    gen_op('-');
+  gen_op(TOK_ULE);
+  gen_panic_unless(TOK___brim_panic_overflow, 3);
+  return tag;
+}
+
 ST_FUNC void gen_op(int op) {
   int t1, t2, bt1, bt2, t;
   CType type1, combtype;
@@ -3203,6 +3252,7 @@ redo:
       vpush_type_size(pointed_type(&vtop[-1].type), &align);
       vtop->type.t &= ~VT_UNSIGNED;
       gen_op('*');
+      vtop->r &= ~VT_SIZEOF;
 #ifdef CONFIG_BRIM_BCHECK
       if (brim_state->do_bounds_check && !CONST_WANTED) {
         /* if bounded pointers, we generate a special code to
@@ -3258,8 +3308,11 @@ redo:
     gen_cast_s(t2);
     if (is_float(t))
       gen_opif(op);
-    else
+    else {
+      int tag = size_check(op, t);
       gen_opic(op);
+      vtop->r |= tag;
+    }
     if (op_class == CMP_OP) {
       /* relational op: the result is an int */
       vtop->type.t = VT_INT;
@@ -5395,6 +5448,28 @@ static void slice_expr(int has_lo, int parse_hi) {
     slice_local = 0;
 }
 
+static void array_len(void) {
+  CType t = vtop->type;
+  int align;
+
+  if (tok != TOK_len)
+    brim_error("arrays have no member '%s', only 'len'",
+               get_tok_str(tok, NULL));
+  if (t.t & VT_VLA) {
+    vpush_type_size(&t, &align);
+    vpush_type_size(pointed_type(&t), &align);
+    gen_op(TOK_UDIV);
+    gen_cast_s(VT_SIZE_T);
+    vswap();
+    vpop();
+  } else if (t.ref->c < 0) {
+    brim_error("array of unknown size has no 'len'");
+  } else {
+    vpop();
+    vpushs(t.ref->c);
+  }
+}
+
 static void slice_coerce(CType *dt) {
   if (is_slice(dt) && (vtop->type.t & (VT_ARRAY | VT_VLA)))
     slice_expr(0, 0);
@@ -6512,6 +6587,7 @@ tok_next:
     if (t == TOK_SIZEOF) {
       vpush_type_size(&type, &align);
       gen_cast_s(VT_SIZE_T);
+      vtop->r |= VT_SIZEOF;
     } else {
       type_size(&type, &align);
       s = NULL;
@@ -6883,6 +6959,12 @@ tok_next:
       /* field */
       if (tok == TOK_ARROW)
         indir();
+      if (vtop->type.t & (VT_ARRAY | VT_VLA)) {
+        next();
+        array_len();
+        next();
+        continue;
+      }
       qualifiers = vtop->type.t & VT_QUAL;
       test_lvalue();
       /* expect pointer on structure */
@@ -7467,13 +7549,30 @@ static void expr_cond(void) {
   }
 }
 
+static int orelse_test(void) {
+  CType st = vtop->type;
+  SValue tv;
+  int align;
+
+  save_regs(1);
+  if (!is_slice(&st)) {
+    gv_dup();
+    return gvtst(0, 0);
+  }
+  loc = (loc - type_size(&st, &align)) & -align;
+  vset(&st, VT_LOCAL | VT_LVAL, loc);
+  vswap();
+  vstore();
+  tv = *vtop;
+  slice_field(&tv, 1);
+  return gvtst(0, 0);
+}
+
 static void orelse_stmt(void) {
   int a, n, braces = tok == '{', ncw = nocode_wanted;
   SValue *saved;
 
-  save_regs(1);
-  gv_dup();
-  a = gvtst(0, 0);
+  a = orelse_test();
   n = vtop - vstack + 1;
   saved = brim_malloc(n * sizeof *saved);
   memcpy(saved, vstack, n * sizeof *saved);
@@ -7496,13 +7595,21 @@ static void expr_orelse(void) {
     if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
       mk_pointer(&vtop->type);
     if (!is_integer_btype(vtop->type.t & VT_BTYPE) &&
-        (vtop->type.t & VT_BTYPE) != VT_PTR && !is_float(vtop->type.t))
-      brim_error("'orelse' needs a pointer or arithmetic value");
+        (vtop->type.t & VT_BTYPE) != VT_PTR && !is_float(vtop->type.t) &&
+        !is_slice(&vtop->type))
+      brim_error("'orelse' needs a pointer, arithmetic value or slice");
     next();
     if (tok == '{' || tok == TOK_RETURN || tok == TOK_BREAK ||
         tok == TOK_CONTINUE || tok == TOK_GOTO)
       orelse_stmt();
-    else
+    else if (is_slice(&vtop->type)) {
+      int a = orelse_test();
+      vdup();
+      expr_cond();
+      vstore();
+      vpop();
+      gsym(a);
+    } else
       expr_cond_rest(2);
   }
 }
@@ -7652,8 +7759,8 @@ static void check_func_return(void) {
     vpushi(0);
     gfunc_return(&func_vt);
   } else {
-    brim_warning_c(warn_return_type)("function might return no value: '%s'",
-                                     funcname);
+    brim_warning_c(warn_return_type)(
+        "control reaches end of non-void function '%s'", funcname);
   }
 }
 
