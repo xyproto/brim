@@ -1,0 +1,19 @@
+[test_return_in_defer]
+163_defer_errors.c:4: error: 'return' inside 'defer'
+
+[test_goto_in_defer]
+163_defer_errors.c:7: error: 'goto' inside 'defer'
+
+[test_break_in_defer]
+163_defer_errors.c:10: error: 'break' inside 'defer'
+
+[test_forward_goto_past_defer]
+163_defer_errors.c:13: error: jump into the scope of a 'defer'
+
+[test_backward_goto_into_defer_scope]
+163_defer_errors.c:16: error: jump into the scope of a 'defer'
+
+[test_case_past_defer]
+163_defer_errors.c:19: error: jump into the scope of a 'defer'
+
+[test_valid]

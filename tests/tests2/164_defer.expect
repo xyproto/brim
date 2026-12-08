@@ -1,0 +1,24 @@
+second
+free p (mode 1)
+-> 10
+inner sees p=99
+second
+free p (mode 2)
+-> 99
+inner sees p=99
+iter 0
+iter 1
+body end
+second
+free p (mode 3)
+-> 0
+inner sees p=99
+iter 0
+iter 1
+iter 2
+second
+free p (mode 4)
+-> 0
+g 5
+se 2
+defer var 4

@@ -106,6 +106,9 @@ endif
 161_zero_init.test : GEN = $(GEN-BRIM)
 162_memory_errors.test : FLAGS += -dt
 162_memory_errors.test : GEN = $(GEN-BRIM)
+163_defer_errors.test : FLAGS += -dt
+163_defer_errors.test : GEN = $(GEN-BRIM)
+164_defer.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

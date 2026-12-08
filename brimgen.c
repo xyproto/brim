@@ -41,7 +41,8 @@ static Sym *sym_free_first;
 static void **sym_pools;
 static int nb_sym_pools;
 
-static Sym *all_cleanups, *pending_gotos;
+static Sym *all_cleanups, *pending_gotos, *defer_gotos;
+static int in_defer;
 static int local_scope;
 ST_DATA char debug_modes;
 
@@ -445,6 +446,8 @@ ST_FUNC void brimgen_finish(BRIMState *s1) {
   local_scope = 0;
   loop_scope = NULL;
   all_cleanups = NULL;
+  defer_gotos = NULL;
+  in_defer = 0;
   pending_gotos = NULL;
   nb_temp_local_vars = 0;
   global_label_stack = NULL;
@@ -7045,12 +7048,139 @@ static void save_lvalues(void) {
   }
 }
 
+static void defer_save(void) {
+  TokenString *ts = tok_str_alloc();
+  int level = 0, braces = tok == '{', t;
+  Sym *cls;
+
+  for (;;) {
+    t = tok;
+    if (t == TOK_EOF)
+      brim_error("unexpected end of file in 'defer'");
+    tok_str_add_tok(ts);
+    next();
+    if (t == '{' || t == '(' || t == '[')
+      level++;
+    else if ((t == '}' || t == ')' || t == ']') && --level == 0 && braces)
+      break;
+    else if (t == ';' && level == 0)
+      break;
+  }
+  tok_str_add(ts, TOK_EOF);
+
+  cls = sym_push2(&all_cleanups, SYM_FIELD | ++cur_scope->cl.n, 0, 0);
+  cls->cleanup_sym = NULL;
+  cls->d = ts->str;
+  cls->type.ref = local_stack;
+  cls->next = cur_scope->cl.s;
+  cur_scope->cl.s = cls;
+  ts->str = NULL;
+  tok_str_free(ts);
+}
+
+static Sym **defer_hide(Sym *mark, int *nb) {
+  Sym *s, **ps, **hidden = NULL;
+  TokenSym *ts;
+
+  *nb = 0;
+  for (s = local_stack; s != mark; s = s->prev) {
+    if ((s->v & ~SYM_STRUCT) >= SYM_FIRST_ANOM)
+      continue;
+    ts = table_ident[(s->v & ~SYM_STRUCT) - TOK_IDENT];
+    ps = s->v & SYM_STRUCT ? &ts->sym_struct : &ts->sym_identifier;
+    if (*ps == s) {
+      *ps = s->prev_tok;
+      dynarray_add(&hidden, nb, s);
+    }
+  }
+  return hidden;
+}
+
+static void defer_unhide(Sym **hidden, int nb) {
+  TokenSym *ts;
+  Sym *s;
+
+  while (nb--) {
+    s = hidden[nb];
+    ts = table_ident[(s->v & ~SYM_STRUCT) - TOK_IDENT];
+    *(s->v & SYM_STRUCT ? &ts->sym_struct : &ts->sym_identifier) = s;
+  }
+  brim_free(hidden);
+}
+
+static void defer_replay(Sym *cls) {
+  int *bsym = cur_scope->bsym, *csym = cur_scope->csym, nb;
+  struct switch_t *sw = cur_switch;
+  TokenString *ts;
+  Sym **hidden;
+
+  if (vtop >= vstack && (vtop->r == VT_CMP || (vtop->r & ~1) == VT_JMP) &&
+      !(nocode_wanted & ~CODE_OFF_BIT))
+    gv(RC_INT);
+  save_regs(0);
+  hidden = defer_hide(cls->type.ref, &nb);
+  cur_scope->bsym = cur_scope->csym = NULL;
+  cur_switch = NULL;
+  in_defer++;
+
+  unget_tok(0);
+  ts = tok_str_alloc();
+  ts->str = cls->d;
+  begin_macro(ts, 2);
+  next();
+  block(0);
+  if (tok != TOK_EOF)
+    expect("end of 'defer' statement");
+  end_macro();
+  next();
+
+  in_defer--;
+  cur_switch = sw;
+  cur_scope->bsym = bsym;
+  cur_scope->csym = csym;
+  defer_unhide(hidden, nb);
+}
+
+static Sym *cleanup_nca(Sym *a, Sym *b) {
+  int da = a ? a->v & ~SYM_FIELD : 0, db = b ? b->v & ~SYM_FIELD : 0;
+  for (; da > db; --da)
+    a = a->next;
+  for (; db > da; --db)
+    b = b->next;
+  while (a != b)
+    a = a->next, b = b->next;
+  return a;
+}
+
+static void check_jump_past_defer(Sym *from, Sym *to) {
+  Sym *stop = cleanup_nca(from, to);
+  for (; to != stop; to = to->next)
+    if (!to->cleanup_sym)
+      brim_error("jump into the scope of a 'defer'");
+}
+
+static void check_forward_gotos(Sym *label) {
+  Sym *g, **pg = &defer_gotos;
+  while ((g = *pg)) {
+    if (g->cleanup_label == label) {
+      check_jump_past_defer(g->type.ref, label->cleanupstate);
+      *pg = g->prev;
+      sym_free(g);
+    } else
+      pg = &g->prev;
+  }
+}
+
 static void try_call_scope_cleanup(Sym *stop) {
   Sym *cls = cur_scope->cl.s;
   for (; cls != stop; cls = cls->next) {
     Sym *fs = cls->cleanup_func;
     Sym *vs = cls->cleanup_sym;
     save_lvalues();
+    if (!vs) {
+      defer_replay(cls);
+      continue;
+    }
     vpushsym(&fs->type, fs);
     vset(&vs->type, vs->r, vs->c);
     vtop->sym = vs;
@@ -7299,6 +7429,8 @@ again:
       check_func_return();
 
   } else if (t == TOK_RETURN) {
+    if (in_defer)
+      brim_error("'return' inside 'defer'");
     b = (func_vt.t & VT_BTYPE) != VT_VOID;
     if (tok != ';') {
       gexpr();
@@ -7329,10 +7461,13 @@ again:
       brim_tcov_block_end(brim_state, -1);
     CODE_OFF();
 
+  } else if (t == TOK_DEFER && (tok == '{' || tok >= TOK_IDENT)) {
+    defer_save();
+
   } else if (t == TOK_BREAK) {
     /* compute jump */
     if (!cur_scope->bsym)
-      brim_error("cannot break");
+      brim_error(in_defer ? "'break' inside 'defer'" : "cannot break");
     if (cur_switch && cur_scope->bsym == cur_switch->bsym)
       leave_scope(cur_switch->scope);
     else
@@ -7343,7 +7478,7 @@ again:
   } else if (t == TOK_CONTINUE) {
     /* compute jump */
     if (!cur_scope->csym)
-      brim_error("cannot continue");
+      brim_error(in_defer ? "'continue' inside 'defer'" : "cannot continue");
     leave_scope(loop_scope);
     *cur_scope->csym = gjmp(*cur_scope->csym);
     skip(';');
@@ -7458,6 +7593,7 @@ again:
     if (!cur_switch->nocode_wanted)
       cr->ind = gind();
     cr->line = file->line_num;
+    check_jump_past_defer(cur_switch->scope->cl.s, cur_scope->cl.s);
     skip(':');
     goto block_after_label;
 
@@ -7467,10 +7603,13 @@ again:
     if (cur_switch->def_sym)
       brim_error("too many 'default'");
     cur_switch->def_sym = cur_switch->nocode_wanted ? -1 : gind();
+    check_jump_past_defer(cur_switch->scope->cl.s, cur_scope->cl.s);
     skip(':');
     goto block_after_label;
 
   } else if (t == TOK_GOTO) {
+    if (in_defer)
+      brim_error("'goto' inside 'defer'");
     vla_restore(cur_scope->vla.locorig);
     if (tok == '*' && gnu_ext) {
       /* computed goto */
@@ -7489,6 +7628,9 @@ again:
         s->r = LABEL_FORWARD;
 
       if (s->r & LABEL_FORWARD) {
+        sym_push2(&defer_gotos, SYM_FIELD, 0, 0);
+        defer_gotos->cleanup_label = s;
+        defer_gotos->type.ref = cur_scope->cl.s;
         /* start new goto chain for cleanups, linked via label->next */
         if (cur_scope->cl.s && !nocode_wanted) {
           sym_push2(&pending_gotos, SYM_FIELD, 0, cur_scope->cl.n);
@@ -7498,6 +7640,7 @@ again:
         }
         s->jnext = gjmp(s->jnext);
       } else {
+        check_jump_past_defer(cur_scope->cl.s, s->cleanupstate);
         try_call_cleanup_goto(s->cleanupstate);
         gjmp_addr(s->jind);
       }
@@ -7532,6 +7675,7 @@ again:
       }
       s->jind = gind();
       s->cleanupstate = cur_scope->cl.s;
+      check_forward_gotos(s);
 
     block_after_label:
       /* Accept attributes after labels (e.g. 'unused') */
@@ -8705,6 +8849,7 @@ static void sym_push_params(Sym *ref) {
    'cur_text_section' */
 static void gen_function(Sym *sym) {
   struct scope f = {0};
+  Sym *s;
 
   cur_scope = root_scope = &f;
   nocode_wanted = 0;
@@ -8761,7 +8906,11 @@ static void gen_function(Sym *sym) {
 
   sym_pop(&local_stack, NULL, 0);
   label_pop(&global_label_stack, NULL, 0);
+  for (s = all_cleanups; s; s = s->prev)
+    if (!s->cleanup_sym)
+      tok_str_free_str(s->d);
   sym_pop(&all_cleanups, NULL, 0);
+  sym_pop(&defer_gotos, NULL, 0);
   local_scope = 0;
 
   /* It's better to crash than to generate wrong code */
