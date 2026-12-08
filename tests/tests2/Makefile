@@ -112,6 +112,9 @@ endif
 165_orelse_errors.test : FLAGS += -dt
 165_orelse_errors.test : GEN = $(GEN-BRIM)
 166_orelse.test : GEN = $(GEN-BRIM)
+167_slices.test : GEN = $(GEN-BRIM)
+168_slice_errors.test : FLAGS += -dt
+168_slice_errors.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

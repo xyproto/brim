@@ -8,4 +8,8 @@
 * `defer stmt;` and `defer { ... }` run at scope exit, in reverse order, on every path out.
 * `defer` cannot `return` or `goto`, and nothing may jump past a `defer` into its scope.
 * `a orelse b` gives `a` unless it is zero or null, else `b`; `b` may also be `return`, `break`, `continue`, `goto` or a block that does not fall through.
+* `T name[:]` declares a slice: a pointer and a length, with `.ptr` and `.len` members.
+* Slice indexes are checked at run time, and arrays convert to slices implicitly.
+* `x[lo:hi]`, `x[lo:]`, `x[:hi]` and `x[:]` slice arrays, slices and pointers, with checked bounds.
+* A run-time panic flushes standard output before it aborts.
 * `-fno-safe` turns off run-time checks and zeroing.

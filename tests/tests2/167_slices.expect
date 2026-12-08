@@ -1,0 +1,14 @@
+15 9 3
+60 30 -1
+33 4 60 6
+9 102
+1 1
+6 hello
+6 2 0
+40
+4 10 2 9
+tri 3 3
+3 hi!
+2 3 8
+10 7
+167_slices.c:86: panic: slice [2:1] has its start after its end

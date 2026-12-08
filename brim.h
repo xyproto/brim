@@ -507,8 +507,7 @@ typedef struct SValue {
 struct SymAttr {
   unsigned short aligned : 5, /* alignment as log2+1 (0 == unspecified) */
       packed : 1, weak : 1, visibility : 2, dllexport : 1, nodecorate : 1,
-      dllimport : 1, addrtaken : 1, nodebug : 1, flexible : 1,
-      xxxx : 1; /* not used */
+      dllimport : 1, addrtaken : 1, nodebug : 1, flexible : 1, slice : 1;
 };
 
 /* function attributes or temporary attributes for parsing */

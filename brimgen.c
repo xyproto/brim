@@ -168,6 +168,9 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 static int decl(int l);
 static void expr_eq(void);
 static void expr_cond(void);
+static void struct_layout(CType *type, AttributeDef *ad);
+static int is_slice(CType *type);
+static void slice_coerce(CType *dt);
 static void vpush_type_size(CType *type, int *a);
 static int is_compatible_unqualified_types(CType *type1, CType *type2);
 static inline int64_t expr_const64(void);
@@ -1158,8 +1161,10 @@ static void gen_panic_unless(int helper, int nargs) {
   gsym(a);
 }
 
+static int safe_code(void) { return !nocode_wanted && !brim_state->unsafe; }
+
 static int runtime_checks(void) {
-  return !nocode_wanted && !brim_state->unsafe
+  return safe_code()
 #ifdef CONFIG_BRIM_BCHECK
          && !brim_state->do_bounds_check
 #endif
@@ -2783,6 +2788,11 @@ static void type_to_str(char *buf, int buf_size, CType *type,
     pstrcat(buf, buf_size, tstr);
     break;
   case VT_STRUCT:
+    if (type->ref->a.slice) {
+      type_to_str(buf, buf_size, pointed_type(&type->ref->next->type), NULL);
+      pstrcat(buf, buf_size, "[:]");
+      break;
+    }
     tstr = "struct ";
     if (IS_UNION(t))
       tstr = "union ";
@@ -2946,6 +2956,9 @@ static int compare_types(CType *type1, CType *type2, int unqualified) {
     type2 = pointed_type(type2);
     return is_compatible_types(type1, type2);
   } else if (bt1 == VT_STRUCT) {
+    if (type1->ref->a.slice && type2->ref->a.slice)
+      return compare_types(&type1->ref->next->type, &type2->ref->next->type,
+                           unqualified);
     return (type1->ref == type2->ref);
   } else if (bt1 == VT_FUNC) {
     return is_compatible_func(type1, type2);
@@ -3766,6 +3779,16 @@ static void verify_assign_cast(CType *dt) {
     break;
   case VT_STRUCT:
   case_VT_STRUCT:
+    if (is_slice(dt) && is_slice(st)) {
+      type1 = pointed_type(&dt->ref->next->type);
+      type2 = pointed_type(&st->ref->next->type);
+      if (!is_compatible_unqualified_types(type1, type2))
+        goto error;
+      if ((type2->t & ~type1->t) & VT_QUAL)
+        brim_warning_c(warn_discarded_qualifiers)(
+            "assignment discards qualifiers from slice element type");
+      break;
+    }
     if (!is_compatible_unqualified_types(dt, st)) {
     error:
       cast_error(st, dt);
@@ -3775,6 +3798,7 @@ static void verify_assign_cast(CType *dt) {
 }
 
 static void gen_assign_cast(CType *dt) {
+  slice_coerce(dt);
   verify_assign_cast(dt);
   gen_cast(dt);
 }
@@ -3783,6 +3807,7 @@ static void gen_assign_cast(CType *dt) {
 ST_FUNC void vstore(void) {
   int sbt, dbt, ft, r, size, align, bit_size, bit_pos, delayed_cast;
 
+  slice_coerce(&vtop[-1].type);
   ft = vtop[-1].type.t;
   sbt = vtop->type.t & VT_BTYPE;
   dbt = ft & VT_BTYPE;
@@ -5095,6 +5120,223 @@ static int asm_label_instr(void) {
   return v;
 }
 
+static int is_slice(CType *type) {
+  return (type->t & VT_BTYPE) == VT_STRUCT && type->ref->a.slice;
+}
+
+static void mk_slice(CType *type) {
+  AttributeDef ad;
+  Sym *s, *p, *f, *l;
+  int align;
+
+  if ((type->t & (VT_VLA | VT_BTYPE)) == VT_FUNC || (type->t & VT_VLA) ||
+      (type->t & VT_BTYPE) == VT_VOID || type_size(type, &align) < 0)
+    brim_error("slice of incomplete or variable length type");
+  s = sym_push2(&global_stack, anon_sym++ | SYM_STRUCT, VT_STRUCT, -1);
+  p = sym_push2(&global_stack, SYM_FIELD, type->t & ~VT_STORAGE, -1);
+  p->type.ref = type->ref;
+  f = sym_push2(&global_stack, TOK_ptr | SYM_FIELD, VT_PTR, 0);
+  f->type.ref = p;
+  l = sym_push2(&global_stack, TOK_len | SYM_FIELD, VT_SIZE_T, 0);
+  s->next = f;
+  f->next = l;
+  type->t = VT_STRUCT | (type->t & VT_STORAGE);
+  type->ref = s;
+  memset(&ad, 0, sizeof ad);
+  struct_layout(type, &ad);
+  s->a.slice = 1;
+}
+
+static void slice_field(SValue *sv, int len) {
+  Sym *f = sv->type.ref->next;
+  if (len)
+    f = f->next;
+  vpushv(sv);
+  gaddrof();
+  vtop->type = char_pointer_type;
+  vpushi(f->c);
+  gen_op('+');
+  vtop->type = f->type;
+  vtop->r |= VT_LVAL;
+}
+
+static void slice_split(void) {
+  SValue sv;
+  if ((vtop->r & VT_VALMASK) < VT_CONST)
+    save_reg(vtop->r);
+  sv = *vtop--;
+  slice_field(&sv, 0);
+  slice_field(&sv, 1);
+}
+
+static void slice_make(CType *st) {
+  Sym *f = st->ref->next;
+  int align, size = type_size(st, &align);
+
+  loc = (loc - size) & -align;
+  vset(&f->next->type, VT_LOCAL | VT_LVAL, loc + f->next->c);
+  vswap();
+  vstore();
+  vpop();
+  vset(&f->type, VT_LOCAL | VT_LVAL, loc + f->c);
+  vswap();
+  vstore();
+  vpop();
+  vset(st, VT_LOCAL | VT_LVAL, loc);
+}
+
+static void slice_index(int addr_only) {
+  if (is_slice(&vtop->type))
+    vswap();
+  if (!is_integer_btype(vtop->type.t & VT_BTYPE))
+    brim_error("slice index must be an integer");
+  gen_cast_s(VT_SIZE_T);
+  if (safe_code())
+    gv(RC_INT);
+  vswap();
+  slice_split();
+  if (safe_code()) {
+    vpushv(vtop - 2);
+    vpushv(vtop - 1);
+    vpushv(vtop - 1);
+    vpushv(vtop - 1);
+    gen_op(addr_only ? TOK_ULE : TOK_ULT);
+    gen_panic_unless(TOK___brim_panic_bounds, 2);
+  }
+  vpop();
+  vswap();
+  gen_op('+');
+  indir();
+}
+
+struct bound {
+  int loc;
+  uint64_t c;
+};
+
+static void bound_take(struct bound *b) {
+  CType st;
+  if (!is_integer_btype(vtop->type.t & VT_BTYPE))
+    brim_error("slice bound must be an integer");
+  gen_cast_s(VT_SIZE_T);
+  if ((vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST) {
+    b->loc = 0;
+    b->c = vtop->c.i;
+    vpop();
+    return;
+  }
+  st.t = VT_SIZE_T;
+  st.ref = NULL;
+  loc = (loc - PTR_SIZE) & -PTR_SIZE;
+  b->loc = loc;
+  vset(&st, VT_LOCAL | VT_LVAL, loc);
+  vswap();
+  vstore();
+  vpop();
+}
+
+static void bound_push(struct bound *b) {
+  CType st;
+  st.t = VT_SIZE_T;
+  st.ref = NULL;
+  if (b->loc)
+    vset(&st, VT_LOCAL | VT_LVAL, b->loc);
+  else
+    vpushs(b->c);
+}
+
+static void slice_check(struct bound *lo, struct bound *hi, struct bound *len,
+                        struct bound *a, struct bound *b) {
+  if (!a->loc && !b->loc) {
+    if (a->c > b->c)
+      brim_error(len && b == len ? "slice end %llu is past the length %llu"
+                                 : "slice start %llu is after its end %llu",
+                 (unsigned long long)a->c, (unsigned long long)b->c);
+    return;
+  }
+  if (!safe_code())
+    return;
+  bound_push(lo);
+  bound_push(hi);
+  if (len)
+    bound_push(len);
+  else
+    vpushs(-1);
+  bound_push(a);
+  bound_push(b);
+  gen_op(TOK_ULE);
+  gen_panic_unless(TOK___brim_panic_slice, 3);
+}
+
+static void slice_expr(int has_lo, int parse_hi) {
+  struct bound lo = {0, 0}, hi, len = {0, 0};
+  int has_len = 1, align, ploc;
+  CType et, pt, at;
+
+  if (has_lo)
+    bound_take(&lo);
+  if (is_slice(&vtop->type)) {
+    et = *pointed_type(&vtop->type.ref->next->type);
+    slice_split();
+    bound_take(&len);
+  } else if (vtop->type.t & (VT_ARRAY | VT_VLA)) {
+    at = vtop->type;
+    et = *pointed_type(&at);
+    if (at.t & VT_VLA) {
+      vpush_type_size(&at, &align);
+      vpush_type_size(&et, &align);
+      gen_op(TOK_UDIV);
+      bound_take(&len);
+    } else if (at.ref->c >= 0)
+      len.c = at.ref->c;
+    else
+      has_len = 0;
+    vtop->type = et;
+    mk_pointer(&vtop->type);
+  } else if ((vtop->type.t & VT_BTYPE) == VT_PTR) {
+    et = *pointed_type(&vtop->type);
+    has_len = 0;
+  } else
+    brim_error("only arrays, slices and pointers can be sliced");
+
+  pt = et;
+  mk_pointer(&pt);
+  loc = (loc - PTR_SIZE) & -PTR_SIZE;
+  ploc = loc;
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  vswap();
+  vstore();
+  vpop();
+
+  if (parse_hi && tok != ']') {
+    gexpr();
+    bound_take(&hi);
+  } else if (has_len)
+    hi = len;
+  else
+    brim_error("slicing a pointer needs an end index");
+  if (parse_hi)
+    skip(']');
+
+  slice_check(&lo, &hi, has_len ? &len : NULL, &lo, &hi);
+  if (has_len)
+    slice_check(&lo, &hi, &len, &hi, &len);
+
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  bound_push(&lo);
+  gen_op('+');
+  bound_push(&hi);
+  bound_push(&lo);
+  gen_op('-');
+  mk_slice(&et);
+  slice_make(&et);
+}
+
+static void slice_coerce(CType *dt) {
+  if (is_slice(dt) && (vtop->type.t & (VT_ARRAY | VT_VLA)))
+    slice_expr(0, 0);
+}
+
 static int post_type(CType *type, AttributeDef *ad, int storage, int td) {
   int n, l, t1, arg_size, align;
   Sym **plast, *s, *first, **ps, *sr;
@@ -5201,6 +5443,14 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td) {
     next();
     n = -1;
     t1 = 0;
+    if (tok == ':') {
+      next();
+      skip(']');
+      post_type(type, ad, storage,
+                (td & ~(TYPE_DIRECT | TYPE_ABSTRACT)) | TYPE_NEST);
+      mk_slice(type);
+      return 1;
+    }
     if (td & TYPE_PARAM)
       while (1) {
         /* XXX The optional type-quals and static should only be accepted
@@ -6269,11 +6519,25 @@ tok_next:
       next();
     } else if (tok == '[') {
       next();
+      if (tok == ':') {
+        next();
+        slice_expr(0, 1);
+        continue;
+      }
       gexpr();
+      if (tok == ':') {
+        next();
+        slice_expr(1, 1);
+        continue;
+      }
       skip(']');
-      gen_index_check(want_addr && tok != '[' && tok != '.' &&
-                      tok != TOK_ARROW && tok != '(' && tok != TOK_INC &&
-                      tok != TOK_DEC);
+      n = want_addr && tok != '[' && tok != '.' && tok != TOK_ARROW &&
+          tok != '(' && tok != TOK_INC && tok != TOK_DEC;
+      if (is_slice(&vtop[-1].type) || is_slice(&vtop->type)) {
+        slice_index(n);
+        continue;
+      }
+      gen_index_check(n);
       gen_op('+');
       indir();
     } else if (tok == '(') {
@@ -8314,7 +8578,8 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c,
       /* In case of strings we have special handling for arrays, so
          don't consume them as initializer value (which would commit them
          to some anonymous symbol).  */
-      tok != TOK_LSTR && tok != TOK_STR && tok != '[' && tok != '.' &&
+      (is_slice(type) ||
+       (tok != TOK_LSTR && tok != TOK_STR && tok != '[' && tok != '.')) &&
       (!(flags & DIF_SIZE_ONLY)
        /* a struct may be initialized from a struct of same type, as in
                struct {int x,y;} a = {1,2}, b = {3,4}, c[] = {a,b};
@@ -8462,6 +8727,20 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c,
     }
     if (!no_oblock)
       skip('}');
+
+  } else if ((flags & DIF_HAVE_ELEM) && is_slice(type)) {
+    if (p->sec && (vtop->type.t & VT_ARRAY) && vtop->type.ref->c >= 0) {
+      f = type->ref->next;
+      n = vtop->type.ref->c;
+      vtop->type = *pointed_type(&vtop->type);
+      mk_pointer(&vtop->type);
+      init_putv(p, &f->type, c + f->c);
+      vpushs(n);
+      init_putv(p, &f->next->type, c + f->next->c);
+    } else {
+      slice_coerce(type);
+      goto one_elem;
+    }
 
   } else if ((flags & DIF_HAVE_ELEM)
              /* Use i_c_parameter_t, to strip toplevel qualifiers.
@@ -8683,7 +8962,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 
       sym->a = ad->a;
       if (!has_init && !(type->t & VT_VLA) && (r & VT_VALMASK) == VT_LOCAL &&
-          !ad->uninitialized && runtime_checks())
+          !ad->uninitialized && safe_code())
         zero_local(type, addr, size, align);
     } else {
       /* push local reference */
@@ -8799,7 +9078,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
     gen_vla_sp_save(addr);
     cur_scope->vla.loc = addr;
     cur_scope->vla.num++;
-    if (!ad->uninitialized && runtime_checks()) {
+    if (!ad->uninitialized && safe_code()) {
       vpush_helper_func(TOK_memset);
       vset(&char_pointer_type, VT_LOCAL | VT_LVAL, addr);
       vpushi(0);

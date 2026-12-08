@@ -4,6 +4,7 @@
 
 extern int write(int, const void *, unsigned);
 extern void abort(void);
+extern int fflush(void *);
 
 static char *put(char *p, const char *s) {
   while (*s)
@@ -11,8 +12,12 @@ static char *put(char *p, const char *s) {
   return p;
 }
 
-static char *putu(char *p, __SIZE_TYPE__ v) {
+static char *putn(char *p, __SIZE_TYPE__ v) {
   char buf[24], *q = buf + sizeof buf;
+  if (v > (__SIZE_TYPE__)-1 / 2) {
+    *p++ = '-';
+    v = -v;
+  }
   do
     *--q = '0' + v % 10;
   while (v /= 10);
@@ -21,31 +26,40 @@ static char *putu(char *p, __SIZE_TYPE__ v) {
   return p;
 }
 
-static void panic(const char *file, int line, const char *msg, __SIZE_TYPE__ a,
-                  const char *mid, __SIZE_TYPE__ b) {
-  char buf[1400], *p = buf;
+static char *start(char *p, const char *file, int line) {
   int n = 0;
   while (file[n] && n < 1024)
-    n++;
-  while (n--)
-    *p++ = *file++;
+    *p++ = file[n++];
   *p++ = ':';
-  p = putu(p, line);
-  p = put(p, ": panic: ");
-  p = put(p, msg);
-  if (a > (__SIZE_TYPE__)-1 / 2) {
-    *p++ = '-';
-    a = (__SIZE_TYPE__)-a;
-  }
-  p = putu(p, a);
-  p = put(p, mid);
-  p = putu(p, b);
+  p = putn(p, line);
+  return put(p, ": panic: ");
+}
+
+static void finish(char *buf, char *p) {
   *p++ = '\n';
+  fflush(0);
   write(2, buf, p - buf);
   abort();
 }
 
 void __brim_panic_bounds(const char *file, int line, __SIZE_TYPE__ idx,
                          __SIZE_TYPE__ len) {
-  panic(file, line, "index ", idx, " out of bounds for length ", len);
+  char buf[1200], *p = start(buf, file, line);
+  p = put(p, "index ");
+  p = putn(p, idx);
+  p = put(p, " out of bounds for length ");
+  finish(buf, putn(p, len));
+}
+
+void __brim_panic_slice(const char *file, int line, __SIZE_TYPE__ lo,
+                        __SIZE_TYPE__ hi, __SIZE_TYPE__ len) {
+  char buf[1200], *p = start(buf, file, line);
+  p = put(p, "slice [");
+  p = putn(p, lo);
+  p = put(p, ":");
+  p = putn(p, hi);
+  if (lo > hi)
+    finish(buf, put(p, "] has its start after its end"));
+  p = put(p, "] out of bounds for length ");
+  finish(buf, putn(p, len));
 }

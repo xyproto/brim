@@ -1,0 +1,28 @@
+[test_start_after_end]
+168_slice_errors.c:5: error: slice start 3 is after its end 1
+
+[test_end_past_length]
+168_slice_errors.c:8: error: slice end 5 is past the length 4
+
+[test_pointer_needs_end]
+168_slice_errors.c:11: error: slicing a pointer needs an end index
+
+[test_not_sliceable]
+168_slice_errors.c:14: error: only arrays, slices and pointers can be sliced
+
+[test_element_mismatch]
+168_slice_errors.c:18: error: cannot convert 'float[:]' to 'int[:]'
+
+[test_discards_const]
+168_slice_errors.c:21: warning: assignment discards qualifiers from slice element type
+
+[test_index_not_integer]
+168_slice_errors.c:24: error: slice index must be an integer
+
+[test_void_slice]
+168_slice_errors.c:27: error: slice of incomplete or variable length type
+
+[test_vla_elements]
+168_slice_errors.c:30: error: slice of incomplete or variable length type
+
+[test_valid]

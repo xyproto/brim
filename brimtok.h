@@ -129,6 +129,8 @@ DEF(TOK_UNINITIALIZED1, "uninitialized")
 DEF(TOK_UNINITIALIZED2, "__uninitialized__")
 DEF(TOK_DEFER, "defer")
 DEF(TOK_ORELSE, "orelse")
+DEF(TOK_ptr, "ptr")
+DEF(TOK_len, "len")
 DEF(TOK_CDECL1, "cdecl")
 DEF(TOK_CDECL2, "__cdecl")
 DEF(TOK_CDECL3, "__cdecl__")
@@ -227,6 +229,7 @@ DEF(TOK_option, "option")
 
 /* builtin functions or variables */
 DEF(TOK___brim_panic_bounds, "__brim_panic_bounds")
+DEF(TOK___brim_panic_slice, "__brim_panic_slice")
 #ifndef BRIM_ARM_EABI
 DEF(TOK_memcpy, "memcpy")
 DEF(TOK_memmove, "memmove")
