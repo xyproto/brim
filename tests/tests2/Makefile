@@ -122,6 +122,9 @@ endif
 168_slice_errors.test : GEN = $(GEN-BRIM)
 169_type_errors.test : FLAGS += -dt
 169_type_errors.test : GEN = $(GEN-BRIM)
+170_foreach.test : GEN = $(GEN-BRIM)
+171_foreach_errors.test : FLAGS += -dt
+171_foreach_errors.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

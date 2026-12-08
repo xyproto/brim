@@ -26,8 +26,8 @@ typedef struct { float x, y; } Vec2;
 static float total(const float v[:])                 // a slice: .ptr and .len
 {
     float sum;                                       // locals start out zeroed
-    for (size_t i = 0; i < v.len; i++)
-        sum += v[i];                                 // index checked against v.len
+    for (float s : v)                                // for-each over arrays and slices
+        sum += s;
     return sum;
 }
 
@@ -51,6 +51,8 @@ int main(void)
     defer free(player);
     defer puts("bye");                               // defers run in reverse order
 
+    for (float *s : speeds)                          // a pointer to the element edits in place
+        *s *= 2;
     int lives = atoi(getenv("LIVES") orelse "3");    // orelse with a fallback value
     printf("lives: %d, speed: %g, middle: %g\n", lives,
            total(speeds), total(speeds[1:4]));       // arrays become slices; [lo:hi] slices

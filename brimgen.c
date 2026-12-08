@@ -166,6 +166,12 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c,
 static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
                                    int has_init, int v, int scope);
 static int decl(int l);
+static struct {
+  CType type;
+  AttributeDef ad;
+  int v;
+} each;
+static void for_each(void);
 static void expr_eq(void);
 static void expr_cond(void);
 static void struct_layout(CType *type, AttributeDef *ad);
@@ -7648,6 +7654,91 @@ static void lblock(int *bsym, int *csym) {
   }
 }
 
+static int each_local(CType *type) {
+  loc = (loc - PTR_SIZE) & -PTR_SIZE;
+  vset(type, VT_LOCAL | VT_LVAL, loc);
+  vswap();
+  vstore();
+  vpop();
+  return loc;
+}
+
+static void for_each(void) {
+  CType et, pt, at, vt = each.type;
+  int byref, ploc, eloc, align, a, b, c, d;
+  Sym *s;
+
+  if (vt.t & (VT_ARRAY | VT_VLA))
+    brim_error("for-each variable cannot be an array");
+  if (vt.t & (VT_STATIC | VT_EXTERN | VT_TYPEDEF))
+    brim_error("for-each variable must be automatic");
+  next();
+  gexpr();
+  skip(')');
+  if (is_slice(&vtop->type)) {
+    et = *pointed_type(&vtop->type.ref->next->type);
+    slice_split();
+  } else if (vtop->type.t & (VT_ARRAY | VT_VLA)) {
+    at = vtop->type;
+    et = *pointed_type(&at);
+    if (at.t & VT_VLA) {
+      vpush_type_size(&at, &align);
+      vpush_type_size(&et, &align);
+      gen_op(TOK_UDIV);
+    } else if (at.ref->c < 0)
+      brim_error("for-each over an array of unknown size");
+    else
+      vpushs(at.ref->c);
+    vswap();
+    vtop->type = et;
+    mk_pointer(&vtop->type);
+    vswap();
+  } else
+    brim_error("for-each needs an array or a slice");
+  pt = et;
+  pt.t &= ~VT_STORAGE;
+  mk_pointer(&pt);
+  vswap();
+  ploc = each_local(&pt);
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  vswap();
+  gen_op('+');
+  eloc = each_local(&pt);
+
+  byref = (vt.t & VT_BTYPE) == VT_PTR &&
+          is_compatible_unqualified_types(pointed_type(&vt), &et);
+  if (byref && (et.t & ~pointed_type(&vt)->t & (VT_CONSTANT | VT_VOLATILE)))
+    brim_error("for-each pointer discards qualifiers of the elements");
+  each.ad.uninitialized = 1;
+  decl_initializer_alloc(&vt, &each.ad, VT_LOCAL | VT_LVAL, 0, each.v,
+                         VT_LOCAL);
+  s = sym_find(each.v);
+
+  a = b = 0;
+  c = gind();
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  vset(&pt, VT_LOCAL | VT_LVAL, eloc);
+  gen_op(TOK_ULT);
+  a = gvtst(1, 0);
+  vset(&s->type, s->r, s->c);
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  if (!byref)
+    indir();
+  vstore();
+  vpop();
+  lblock(&a, &b);
+  d = gind();
+  vset(&pt, VT_LOCAL | VT_LVAL, ploc);
+  vdup();
+  vpushi(1);
+  gen_op('+');
+  vstore();
+  vpop();
+  gjmp_addr(c);
+  gsym_addr(b, d);
+  gsym(a);
+}
+
 /* c2y if/switch declaration */
 static void gexpr_decl(void) {
   int v = decl(VT_JMP);
@@ -7803,7 +7894,11 @@ again:
     skip('(');
     if (tok != ';') {
       /* c99 for-loop init decl? */
-      if (!decl(VT_JMP)) {
+      if ((a = decl(VT_JMP)) < 0) {
+        for_each();
+        goto for_end;
+      }
+      if (!a) {
         /* no, regular for-loop init expr */
         gexpr();
         vpop();
@@ -7830,6 +7925,7 @@ again:
     gjmp_addr(d);
     gsym_addr(b, d);
     gsym(a);
+  for_end:
     prev_scope(&o, 0);
 
   } else if (t == TOK_DO) {
@@ -9339,7 +9435,7 @@ static void pe_check_linkage(CType *type, AttributeDef *ad) {
    or VT_CMP if parsing old style parameter list
    or VT_JMP if parsing c99 for decl: for (int i = 0, ...) */
 static int decl(int l) {
-  int v, has_init, r, oldint;
+  int v, has_init, r, oldint, first;
   CType type, btype;
   Sym *sym, *sa;
   AttributeDef ad, adbase;
@@ -9393,6 +9489,7 @@ static int decl(int l) {
       continue;
     }
 
+    first = 1;
     while (1) { /* iterate thru each declaration */
       type = btype;
       ad = adbase;
@@ -9441,6 +9538,14 @@ static int decl(int l) {
 #ifdef BRIM_TARGET_PE
       pe_check_linkage(&type, &ad);
 #endif
+      if (l == VT_JMP && tok == ':') {
+        if (!first)
+          brim_error("for-each declares a single variable");
+        each.type = type;
+        each.ad = ad;
+        each.v = v;
+        return -1;
+      }
       if (tok == '{') {
         if (l != VT_CONST)
           brim_error("cannot use local functions");
@@ -9581,6 +9686,7 @@ static int decl(int l) {
           break;
         }
         next();
+        first = 0;
       }
     }
   }

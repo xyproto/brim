@@ -1,0 +1,26 @@
+[test_not_iterable]
+171_foreach_errors.c:7: error: for-each needs an array or a slice
+
+[test_static_variable]
+171_foreach_errors.c:10: error: for-each variable must be automatic
+
+[test_array_variable]
+171_foreach_errors.c:13: error: for-each variable cannot be an array
+
+[test_discards_const]
+171_foreach_errors.c:17: error: for-each pointer discards qualifiers of the elements
+
+[test_unknown_size]
+171_foreach_errors.c:20: error: for-each over an array of unknown size
+
+[test_element_mismatch]
+171_foreach_errors.c:23: error: cannot convert 'struct <anonymous>' to 'int'
+
+[test_variable_scope]
+171_foreach_errors.c:26: error: 'x' undeclared
+
+[test_old_for]
+171_foreach_errors.c:29: error: ';' expected (got ':')
+
+[test_two_variables]
+171_foreach_errors.c:32: error: for-each declares a single variable

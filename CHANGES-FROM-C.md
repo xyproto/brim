@@ -12,5 +12,6 @@
 * `T name[:]` declares a slice: a pointer and a length, with `.ptr` and `.len` members.
 * Slice indexes are checked at run time, and arrays convert to slices implicitly.
 * `x[lo:hi]`, `x[lo:]`, `x[:hi]` and `x[:]` slice arrays, slices and pointers, with checked bounds.
+* `for (T x : xs)` loops over an array, VLA or slice; with `T *x`, `x` points at each element.
 * A run-time panic flushes standard output before it aborts.
 * `-fno-safe` turns off run-time checks and zeroing.
