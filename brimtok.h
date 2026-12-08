@@ -128,7 +128,15 @@ DEF(TOK_NODEBUG2, "__nodebug__")
 DEF(TOK_UNINITIALIZED1, "uninitialized")
 DEF(TOK_UNINITIALIZED2, "__uninitialized__")
 DEF(TOK_DEFER, "defer")
-DEF(TOK_ORELSE, "orelse")
+DEF(TOK_print, "print")
+DEF(TOK_println, "println")
+DEF(TOK___brim_print, "__brim_print")
+#if defined BRIM_TARGET_I386 || defined BRIM_TARGET_X86_64 ||                  \
+    defined BRIM_TARGET_RISCV64
+#define TOK_OR TOK_ASM_or
+#else
+DEF(TOK_OR, "or")
+#endif
 DEF(TOK_ptr, "ptr")
 DEF(TOK_len, "len")
 DEF(TOK_CDECL1, "cdecl")

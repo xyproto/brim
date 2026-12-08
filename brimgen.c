@@ -6380,6 +6380,253 @@ static void parse_atomic(int atok) {
   }
 }
 
+enum { PRINT_TEMP, PRINT_PTR, PRINT_SLICE, PRINT_DIRECT };
+
+static int print_kind(CType *type, CString *conv, const char *spec) {
+  int t = type->t, bt = t & VT_BTYPE, kind = PRINT_TEMP, n, num = 0;
+  const char *len = "", *c;
+  char buf[256];
+
+  if ((t & (VT_ARRAY | VT_VLA)) &&
+      (pointed_type(type)->t & VT_BTYPE) == VT_BYTE) {
+    kind = PRINT_DIRECT, c = "s";
+  } else if (is_slice(type) &&
+             (type->ref->next->type.ref->type.t & VT_BTYPE) == VT_BYTE) {
+    kind = PRINT_SLICE, c = "s";
+  } else if (bt == VT_PTR && !(t & (VT_ARRAY | VT_VLA))) {
+    if ((pointed_type(type)->t & VT_BTYPE) == VT_BYTE)
+      c = "s";
+    else
+      kind = PRINT_PTR, c = "p";
+  } else if (bt == VT_BOOL) {
+    c = "d", num = 1;
+  } else if (bt == VT_BYTE && !(t & VT_DEFSIGN)) {
+    c = "c";
+  } else if (is_integer_btype(bt)) {
+    len = bt == VT_BYTE    ? "hh"
+          : bt == VT_SHORT ? "h"
+          : t & VT_LONG    ? "l"
+          : bt == VT_LLONG ? "ll"
+                           : "";
+    c = t & VT_UNSIGNED ? "u" : "d", num = 1;
+  } else if (is_float(t)) {
+    len = bt == VT_LDOUBLE || (t & VT_LONG) ? "L" : "";
+    c = spec && strchr(spec, '.') ? "f" : "g", num = 2;
+  } else {
+    type_to_str(buf, sizeof buf, type, NULL);
+    brim_error("cannot print a value of type '%s'", buf);
+  }
+  cstr_ccat(conv, '%');
+  if (spec) {
+    n = strspn(spec, "-+ #0123456789.");
+    if (spec[n] && !isid(spec[n]))
+      brim_error("invalid print format '%s'", spec);
+    if (kind == PRINT_SLICE && memchr(spec, '.', n))
+      brim_error("a precision cannot be used with a slice");
+    if (n)
+      cstr_cat(conv, spec, n);
+    if (spec[n]) {
+      if (!(num == 1 && strchr("diouxX", spec[n]) && !spec[n + 1]) &&
+          !(num == 2 && strchr("aAeEfFgG", spec[n]) && !spec[n + 1]))
+        len = "";
+      c = spec + n;
+    }
+  }
+  if (kind == PRINT_SLICE)
+    cstr_cat(conv, ".*", 2);
+  if (*len)
+    cstr_cat(conv, len, -1);
+  cstr_cat(conv, c, -1);
+  return kind;
+}
+
+static void print_item(TokenString *out, TokenString *args, CString *fmt,
+                       TokenString *e, const char *spec, int n) {
+  TokenString *w;
+  CType type;
+  CString conv;
+  char name[32];
+  int kind, v;
+
+  w = tok_str_alloc();
+  tok_str_cat(w, e->str);
+  tok_str_add(w, TOK_EOF);
+  tok_str_add(w, 0);
+  begin_macro(w, 1);
+  next();
+  expr_type(&type, expr_eq);
+  if (tok != TOK_EOF)
+    expect("end of print expression");
+  end_macro();
+  cstr_new(&conv);
+  kind = print_kind(&type, &conv, spec);
+  cstr_cat(fmt, conv.data, conv.size);
+  cstr_free(&conv);
+
+  snprintf(name, sizeof name, "__brim_p%d", n);
+  v = tok_alloc_const(name);
+  tok_str_add(args, ',');
+  if (kind == PRINT_DIRECT) {
+    tok_str_add(args, '(');
+    tok_str_cat(args, e->str);
+    tok_str_add(args, ')');
+    return;
+  }
+  tok_str_add(out, TOK_TYPEOF3);
+  tok_str_add(out, '(');
+  tok_str_cat(out, e->str);
+  tok_str_add(out, ')');
+  tok_str_add(out, v);
+  tok_str_add(out, '=');
+  tok_str_add(out, '(');
+  tok_str_cat(out, e->str);
+  tok_str_add(out, ')');
+  tok_str_add(out, ';');
+  if (kind == PRINT_PTR) {
+    tok_str_add(args, '(');
+    tok_str_add(args, TOK_VOID);
+    tok_str_add(args, '*');
+    tok_str_add(args, ')');
+  } else if (kind == PRINT_SLICE) {
+    tok_str_add(args, '(');
+    tok_str_add(args, TOK_INT);
+    tok_str_add(args, ')');
+    tok_str_add(args, v);
+    tok_str_add(args, '.');
+    tok_str_add(args, TOK_len);
+    tok_str_add(args, ',');
+    tok_str_add(args, v);
+    tok_str_add(args, '.');
+    tok_str_add(args, TOK_ptr);
+    return;
+  }
+  tok_str_add(args, v);
+}
+
+static const char *print_spec(char *p, char *end) {
+  int depth = 0, colons = 0, quote = 0;
+  char *colon = NULL;
+
+  for (; p < end; p++) {
+    if (quote) {
+      if (*p == '\\' && p + 1 < end)
+        p++;
+      else if (*p == quote)
+        quote = 0;
+    } else if (*p == '"' || *p == '\'') {
+      quote = *p;
+    } else if (*p == '(' || *p == '[' || *p == '{') {
+      depth++;
+    } else if (*p == ')' || *p == ']' || *p == '}') {
+      depth--;
+    } else if (!depth && *p == '?') {
+      colons--;
+    } else if (!depth && *p == ':') {
+      colons++, colon = p;
+    }
+  }
+  if (colons <= 0)
+    return NULL;
+  *colon = 0;
+  return colon + 1;
+}
+
+static void print_text(TokenString *out, TokenString *args, CString *fmt,
+                       const char *s, int len, int *n) {
+  const char *end = s + len, *q;
+  char *text, *b, *e;
+  const char *spec;
+  TokenString *ts;
+
+  while (s < end) {
+    if (s[0] == '{' && s + 1 < end && s[1] == '{') {
+      for (q = s + 2; q + 1 < end && !(q[0] == '}' && q[1] == '}'); q++)
+        ;
+      if (q + 1 >= end)
+        brim_error("unterminated '{{' in print");
+      text = brim_malloc(q - s - 1);
+      memcpy(text, s + 2, q - s - 2);
+      text[q - s - 2] = 0;
+      b = text, e = text + (q - s - 2);
+      spec = print_spec(b, e);
+      if (spec)
+        e = (char *)spec - 1;
+      while (b < e && is_space(*b))
+        b++;
+      while (e > b && is_space(e[-1]))
+        e--;
+      if (b == e)
+        brim_error("empty '{{}}' in print");
+      while (spec && is_space(*spec))
+        spec++;
+      ts = tok_str_text(b, e - b);
+      print_item(out, args, fmt, ts, spec, ++*n);
+      tok_str_free(ts);
+      brim_free(text);
+      s = q + 2;
+    } else {
+      if (*s == '%')
+        cstr_ccat(fmt, '%');
+      cstr_ccat(fmt, *s++);
+    }
+  }
+}
+
+static void print_call(int newline) {
+  TokenString *out = tok_str_alloc(), *args = tok_str_alloc(), *ts;
+  CString fmt, text;
+  CValue cv;
+  int n = 0, save;
+
+  cstr_new(&fmt);
+  cstr_new(&text);
+  tok_str_add(out, '(');
+  tok_str_add(out, '{');
+  skip('(');
+  while (tok != ')') {
+    if (tok == TOK_STR) {
+      cstr_reset(&text);
+      while (tok == TOK_STR) {
+        if (tokc.str.size > 1)
+          cstr_cat(&text, tokc.str.data, tokc.str.size - 1);
+        next();
+      }
+      if (tok != ',' && tok != ')')
+        expect("',' or ')' after a print string");
+      save = tok;
+      print_text(out, args, &fmt, text.data, text.size, &n);
+    } else {
+      skip_or_save_block(&ts);
+      save = tok;
+      print_item(out, args, &fmt, ts, NULL, ++n);
+      tok_str_free(ts);
+    }
+    tok = save;
+    if (tok != ')')
+      skip(',');
+  }
+  if (newline)
+    cstr_ccat(&fmt, '\n');
+  cstr_ccat(&fmt, 0);
+  tok_str_add(out, TOK___brim_print);
+  tok_str_add(out, '(');
+  cv.str.data = fmt.data;
+  cv.str.size = fmt.size;
+  tok_str_add2(out, TOK_STR, &cv);
+  tok_str_add(args, 0);
+  tok_str_cat(out, args->str);
+  tok_str_add(out, ')');
+  tok_str_add(out, ';');
+  tok_str_add(out, '}');
+  tok_str_add(out, ')');
+  tok_str_add(out, 0);
+  tok_str_free(args);
+  cstr_free(&fmt);
+  cstr_free(&text);
+  begin_macro(out, 1);
+  next();
+}
+
 ST_FUNC void unary(void) {
   int n, t, align, size, r, want_addr = addr_wanted;
   CType type;
@@ -6911,6 +7158,11 @@ tok_next:
     t = tok;
     next();
     s = sym_find(t);
+    if (!s && tok == '(' && (t == TOK_print || t == TOK_println)) {
+      print_call(t == TOK_println);
+      unary();
+      return;
+    }
     if (!s || IS_ASM_SYM(s)) {
       const char *name = get_tok_str(t, NULL);
       if (tok != '(')
@@ -6945,6 +7197,8 @@ tok_next:
 #endif
     } else if (r == VT_CONST && IS_ENUM_VAL(s->type.t)) {
       vtop->c.i = s->enum_val;
+      if (is_float(s->type.t))
+        vtop->type.t &= ~VT_STRUCT_MASK;
     }
     break;
   }
@@ -7549,7 +7803,7 @@ static void expr_cond(void) {
   }
 }
 
-static int orelse_test(void) {
+static int fallback_test(void) {
   CType st = vtop->type;
   SValue tv;
   int align;
@@ -7568,11 +7822,11 @@ static int orelse_test(void) {
   return gvtst(0, 0);
 }
 
-static void orelse_stmt(void) {
+static void fallback_stmt(void) {
   int a, n, braces = tok == '{', ncw = nocode_wanted;
   SValue *saved;
 
-  a = orelse_test();
+  a = fallback_test();
   n = vtop - vstack + 1;
   saved = brim_malloc(n * sizeof *saved);
   memcpy(saved, vstack, n * sizeof *saved);
@@ -7580,7 +7834,7 @@ static void orelse_stmt(void) {
   block(0);
   stmt_in_expr--;
   if (!ncw && !(nocode_wanted & CODE_OFF_BIT))
-    brim_error("'orelse' block must not fall through");
+    brim_error("'or' block must not fall through");
   vtop = vstack + n - 1;
   memcpy(vstack, saved, n * sizeof *saved);
   brim_free(saved);
@@ -7589,21 +7843,21 @@ static void orelse_stmt(void) {
   gsym(a);
 }
 
-static void expr_orelse(void) {
+static void expr_fallback(void) {
   expr_cond();
-  while (tok == TOK_ORELSE) {
+  while (tok == TOK_OR) {
     if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
       mk_pointer(&vtop->type);
     if (!is_integer_btype(vtop->type.t & VT_BTYPE) &&
         (vtop->type.t & VT_BTYPE) != VT_PTR && !is_float(vtop->type.t) &&
         !is_slice(&vtop->type))
-      brim_error("'orelse' needs a pointer, arithmetic value or slice");
+      brim_error("'or' needs a pointer, arithmetic value or slice");
     next();
     if (tok == '{' || tok == TOK_RETURN || tok == TOK_BREAK ||
         tok == TOK_CONTINUE || tok == TOK_GOTO)
-      orelse_stmt();
+      fallback_stmt();
     else if (is_slice(&vtop->type)) {
-      int a = orelse_test();
+      int a = fallback_test();
       vdup();
       expr_cond();
       vstore();
@@ -7617,7 +7871,7 @@ static void expr_orelse(void) {
 static void expr_eq(void) {
   int t;
 
-  expr_orelse();
+  expr_fallback();
   if ((t = tok) == '=' || TOK_ASSIGN(t)) {
     test_lvalue();
     next();
@@ -9924,6 +10178,51 @@ static void pe_check_linkage(CType *type, AttributeDef *ad) {
 /* 'l' is VT_LOCAL or VT_CONST to define default storage type
    or VT_CMP if parsing old style parameter list
    or VT_JMP if parsing c99 for decl: for (int i = 0, ...) */
+static void const_decl(int v) {
+  CType t = {VT_INT | VT_ENUM, NULL};
+  Sym *e = sym_push(anon_sym++ | SYM_STRUCT, &t, 0, 0), *ss;
+  e->sym_scope = local_scope;
+  for (;;) {
+    skip('=');
+    expr_const1();
+    t.t = vtop->type.t & (VT_BTYPE | VT_UNSIGNED | VT_LONG | VT_DEFSIGN);
+    if ((vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM | VT_NONCONST)) != VT_CONST ||
+        !(is_integer_btype(t.t & VT_BTYPE) || t.t == VT_FLOAT ||
+          t.t == VT_DOUBLE))
+      brim_error("constant '%s' needs an integer or floating constant",
+                 get_tok_str(v, NULL));
+    t.t |= VT_STATIC | VT_ENUM_VAL;
+    t.ref = e;
+    ss = sym_push(v, &t, VT_CONST, 0);
+    ss->enum_val = vtop->c.i;
+    vpop();
+    if (tok != ',')
+      break;
+    next();
+    v = tok;
+    if (v < TOK_UIDENT)
+      expect("identifier");
+    next();
+  }
+  skip(';');
+}
+
+static int named_const(void) {
+  int v;
+  next();
+  v = tok;
+  if (v >= TOK_UIDENT) {
+    next();
+    if (tok == '=') {
+      const_decl(v);
+      return 1;
+    }
+    unget_tok(v);
+  }
+  unget_tok(TOK_CONST1);
+  return 0;
+}
+
 static int decl(int l) {
   int v, has_init, r, oldint, first;
   CType type, btype;
@@ -9933,6 +10232,8 @@ static int decl(int l) {
 
   while (1) {
 
+    if (tok == TOK_CONST1 && (l == VT_CONST || l == VT_LOCAL) && named_const())
+      continue;
     oldint = 0;
     if (!parse_btype(&btype, &adbase, l == VT_LOCAL)) {
       if (l == VT_JMP)

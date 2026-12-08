@@ -1025,7 +1025,7 @@ ST_FUNC void end_macro(void) {
   }
 }
 
-static void tok_str_add2(TokenString *s, int t, CValue *cv) {
+ST_FUNC void tok_str_add2(TokenString *s, int t, CValue *cv) {
   int len, *str;
 
   len = s->len;
@@ -1171,6 +1171,18 @@ static inline void tok_get(int *t, const int **pp, CValue *cv) {
       *(t) = _t, ++*(p);                                                       \
   } while (0)
 #endif
+
+ST_FUNC void tok_str_cat(TokenString *s, const int *str) {
+  CValue cv;
+  int t;
+
+  for (;;) {
+    TOK_GET(&t, &str, &cv);
+    if (t == 0 || t == TOK_EOF)
+      break;
+    tok_str_add2(s, t, &cv);
+  }
+}
 
 static int macro_is_equal(const int *a, const int *b) {
   CValue cv;
@@ -3434,6 +3446,29 @@ static int macro_subst(TokenString *tok_str, Sym **nested_list,
   PP_PRINT(("-result:", 0, tok_str->str + tlen));
 #endif
   return nosubst;
+}
+
+ST_FUNC TokenString *tok_str_text(const char *text, int len) {
+  TokenString *raw = tok_str_alloc(), *s = tok_str_alloc();
+  Sym *nested = NULL;
+  int line = file->line_num;
+
+  brim_open_bf(brim_state, file->filename, len + 1);
+  memcpy(file->buffer, text, len);
+  file->buffer[len] = 0;
+  file->line_num = line;
+  tok_flags = 0;
+  while (*file->buf_ptr) {
+    next_nomacro();
+    tok_str_add2(raw, tok, &tokc);
+  }
+  brim_close();
+  tok_str_add(raw, 0);
+  macro_subst(s, &nested, raw->str);
+  tok_str_free(raw);
+  tok_str_add(s, TOK_EOF);
+  tok_str_add(s, 0);
+  return s;
 }
 
 /* return next token with macro substitution */

@@ -249,6 +249,8 @@
     #define __builtin_va_arg(ap,t) (*(t*)((ap+=(sizeof(t)+3)&~3)-((sizeof(t)+3)&~3)))
 
 #endif
+    typedef const char *cstr;
+
     #define __builtin_va_end(ap) (void)(ap)
     #ifndef __builtin_va_copy
     # define __builtin_va_copy(dest, src) (dest) = (src)
@@ -260,6 +262,9 @@
     #else
     # define __RENAME(X) __asm__(X)
     #endif
+
+    int __brim_print(const char *, ...) __RENAME("printf")
+        __attribute__((__format__(__printf__, 1, 2)));
 
     #ifdef __BRIM_BCHECK__
     # define __BUILTINBC(ret,name,params) ret __builtin_##name params __RENAME("__bound_"#name);
