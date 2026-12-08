@@ -519,7 +519,7 @@ struct FuncAttr {
       func_dtor : 1,      /* attribute((destructor)) */
       func_args : 8,      /* PE __stdcall args */
       func_alwinl : 1,    /* always_inline */
-      xxxx : 15;
+      func_format : 2, func_fmtarg : 6, func_fmtfirst : 6, xxxx : 1;
 };
 
 /* symbol management */
@@ -778,6 +778,8 @@ struct BRIMState {
   unsigned char warn_incompatible_pointer_types;
   unsigned char warn_return_mismatch;
   unsigned char warn_return_type;
+  unsigned char warn_format;
+  unsigned char warn_dangling_pointer;
   unsigned char warn_implicit_int;
 #define WARN_ON 1         /* warning is on (-Woption) */
   unsigned char warn_num; /* temp var for brim_warning_c() */

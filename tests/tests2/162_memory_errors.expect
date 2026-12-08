@@ -16,7 +16,31 @@
 [test_return_compound_literal]
 162_memory_errors.c:18: error: function returns address of local variable
 
+[test_return_local_slice]
+162_memory_errors.c:22: error: function returns address of local variable
+
+[test_return_array_as_slice]
+162_memory_errors.c:26: error: function returns address of local variable
+
+[test_return_vla_slice]
+162_memory_errors.c:30: error: function returns address of local variable
+
+[test_global_stores_local]
+162_memory_errors.c:34: error: storing the address of a local variable in a global
+
+[test_static_stores_local]
+162_memory_errors.c:37: error: storing the address of a local variable in a global
+
+[test_global_member_stores_local]
+162_memory_errors.c:41: error: storing the address of a local variable in a global
+
+[test_global_slice_stores_local]
+162_memory_errors.c:45: error: storing the address of a local variable in a global
+
+[test_dangling_downgrade]
+162_memory_errors.c:50: warning: storing the address of a local variable in a global
+
 [test_implicit_declaration]
-162_memory_errors.c:21: error: implicit declaration of function 'undeclared'
+162_memory_errors.c:53: error: implicit declaration of function 'undeclared'
 
 [test_valid]

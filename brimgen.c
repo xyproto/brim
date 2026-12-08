@@ -177,6 +177,7 @@ static void expr_cond(void);
 static void struct_layout(CType *type, AttributeDef *ad);
 static int is_slice(CType *type);
 static void slice_coerce(CType *dt);
+static int points_local(SValue *sv);
 static void vpush_type_size(CType *type, int *a);
 static int is_compatible_unqualified_types(CType *type1, CType *type2);
 static inline int64_t expr_const64(void);
@@ -1253,6 +1254,11 @@ static void merge_funcattr(struct FuncAttr *fa, struct FuncAttr *fa1) {
     fa->func_args = fa1->func_args;
   if (fa1->func_noreturn)
     fa->func_noreturn = 1;
+  if (fa1->func_format && !fa->func_format) {
+    fa->func_format = fa1->func_format;
+    fa->func_fmtarg = fa1->func_fmtarg;
+    fa->func_fmtfirst = fa1->func_fmtfirst;
+  }
   if (fa1->func_ctor)
     fa->func_ctor = 1;
   if (fa1->func_dtor)
@@ -3817,6 +3823,11 @@ ST_FUNC void vstore(void) {
   int sbt, dbt, ft, r, size, align, bit_size, bit_pos, delayed_cast;
 
   slice_coerce(&vtop[-1].type);
+  if (!nocode_wanted && points_local(vtop) && strcmp(funcname, "main") &&
+      (vtop[-1].r & (VT_VALMASK | VT_LVAL | VT_SYM)) ==
+          (VT_CONST | VT_LVAL | VT_SYM))
+    brim_warning_c(warn_dangling_pointer)(
+        "storing the address of a local variable in a global");
   ft = vtop[-1].type.t;
   sbt = vtop->type.t & VT_BTYPE;
   dbt = ft & VT_BTYPE;
@@ -4030,6 +4041,33 @@ ST_FUNC int exact_log2p1(int i) {
 }
 
 /* Parse __attribute__((...)) GNUC extension. */
+static void parse_format_attr(struct FuncAttr *f) {
+  const char *name;
+  int kind, a, b, n;
+
+  skip('(');
+  name = get_tok_str(tok, NULL);
+  n = strlen(name);
+  if (n > 4 && !strncmp(name, "__", 2) && !strcmp(name + n - 2, "__"))
+    name += 2, n -= 4;
+  if (n > 4 && !strncmp(name, "gnu_", 4))
+    name += 4, n -= 4;
+  kind = n == 6 && !strncmp(name, "printf", 6)  ? 1
+         : n == 5 && !strncmp(name, "scanf", 5) ? 2
+                                                : 0;
+  next();
+  skip(',');
+  a = expr_const();
+  skip(',');
+  b = expr_const();
+  skip(')');
+  if (kind && a > 0 && a < 64 && b >= 0 && b < 64 && (!b || b > a)) {
+    f->func_format = kind;
+    f->func_fmtarg = a;
+    f->func_fmtfirst = b;
+  }
+}
+
 static void parse_attribute(AttributeDef *ad) {
   int t, n;
   char *astr;
@@ -4162,8 +4200,8 @@ redo:
       break;
     case TOK_FORMAT1:
     case TOK_FORMAT2:
-      /* ignored */
-      goto skip_param;
+      parse_format_attr(&ad->f);
+      break;
     case TOK_NORETURN1:
     case TOK_NORETURN2:
       ad->f.func_noreturn = 1;
@@ -4237,8 +4275,6 @@ redo:
     default:
       brim_warning_c(warn_unsupported)("'%s' attribute ignored",
                                        get_tok_str(t, NULL));
-      /* skip parameters */
-    skip_param:
       if (tok == '(') {
         int parenthesis = 0;
         do {
@@ -5279,13 +5315,25 @@ static void slice_check(struct bound *lo, struct bound *hi, struct bound *len,
   gen_panic_unless(TOK___brim_panic_slice, 3);
 }
 
+static int slice_local;
+
+static int points_local(SValue *sv) {
+  if (is_slice(&sv->type))
+    return slice_local &&
+           (sv->r & (VT_VALMASK | VT_LVAL)) == (VT_LOCAL | VT_LVAL) &&
+           sv->c.i == slice_local;
+  return (sv->type.t & VT_BTYPE) == VT_PTR &&
+         (sv->r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL;
+}
+
 static void slice_expr(int has_lo, int parse_hi) {
   struct bound lo = {0, 0}, hi, len = {0, 0};
-  int has_len = 1, align, ploc;
+  int has_len = 1, align, ploc, local;
   CType et, pt, at;
 
   if (has_lo)
     bound_take(&lo);
+  local = points_local(vtop) || (vtop->type.t & VT_VLA);
   if (is_slice(&vtop->type)) {
     et = *pointed_type(&vtop->type.ref->next->type);
     slice_split();
@@ -5341,6 +5389,10 @@ static void slice_expr(int has_lo, int parse_hi) {
   gen_op('-');
   mk_slice(&et);
   slice_make(&et);
+  if (local)
+    slice_local = vtop->c.i;
+  else if (slice_local == vtop->c.i)
+    slice_local = 0;
 }
 
 static void slice_coerce(CType *dt) {
@@ -5683,6 +5735,333 @@ ST_FUNC void indir(void) {
 }
 
 /* pass a parameter to a function and do type checking and casting */
+enum { F_HH, F_H, F_NONE, F_L, F_LL, F_J, F_Z, F_T, F_BIGL };
+enum { A_INT, A_UINT, A_FLT, A_PTR, A_STR, A_PSTR };
+
+#ifdef BRIM_TARGET_PE
+#define WCHAR_SIZE 2
+#else
+#define WCHAR_SIZE 4
+#endif
+
+static const unsigned char fmt_funcs[][3] = {
+    {1, 1, 2}, {1, 2, 3}, {1, 2, 3}, {1, 2, 3}, {1, 3, 4}, {1, 2, 3},
+    {1, 1, 0}, {1, 2, 0}, {1, 2, 0}, {1, 2, 0}, {1, 3, 0}, {1, 2, 0},
+    {2, 1, 2}, {2, 2, 3}, {2, 2, 3}, {2, 1, 0}, {2, 2, 0}, {2, 2, 0},
+};
+
+static const char *fmt_literal(SValue *sv) {
+  ElfSym *esym;
+  Section *sec;
+  addr_t off;
+
+  if ((sv->r & (VT_VALMASK | VT_LVAL | VT_SYM)) != (VT_CONST | VT_SYM) ||
+      sv->sym->v < SYM_FIRST_ANOM || !(esym = elfsym(sv->sym)) ||
+      esym->st_shndx == SHN_UNDEF || esym->st_shndx >= SHN_LORESERVE)
+    return NULL;
+  sec = brim_state->sections[esym->st_shndx];
+  off = esym->st_value + sv->c.i;
+  if (sec->sh_type == SHT_NOBITS || off >= sec->data_offset ||
+      !memchr(sec->data + off, 0, sec->data_offset - off))
+    return NULL;
+  return (const char *)sec->data + off;
+}
+
+static int fmt_length(const char **pp) {
+  const char *p = *pp;
+  int l;
+
+  switch (*p) {
+  case 'h':
+    l = p[1] == 'h' ? (p++, F_HH) : F_H;
+    break;
+  case 'l':
+    l = p[1] == 'l' ? (p++, F_LL) : F_L;
+    break;
+  case 'q':
+    l = F_LL;
+    break;
+  case 'j':
+    l = F_J;
+    break;
+  case 'z':
+    l = F_Z;
+    break;
+  case 't':
+    l = F_T;
+    break;
+  case 'L':
+    l = F_BIGL;
+    break;
+  default:
+    return F_NONE;
+  }
+  *pp = p + 1;
+  return l;
+}
+
+static int fmt_rank(CType *t) {
+  int bt = t->t & VT_BTYPE;
+  if (t->t & VT_LONG)
+    return F_L;
+  return bt == VT_BYTE || bt == VT_BOOL ? F_HH
+         : bt == VT_SHORT               ? F_H
+         : bt == VT_INT                 ? F_NONE
+         : bt == VT_LLONG               ? F_LL
+                                        : -1;
+}
+
+static int fmt_ok(CType *t, int cls, int len, int scan) {
+  int bt, r;
+
+  if (scan && cls <= A_PTR) {
+    if ((t->t & VT_BTYPE) != VT_PTR)
+      return 0;
+    t = pointed_type(t);
+  }
+  bt = t->t & VT_BTYPE;
+  switch (cls) {
+  case A_INT:
+  case A_UINT:
+    if ((r = fmt_rank(t)) < 0)
+      return 0;
+    if (len == F_BIGL)
+      len = F_LL;
+    if (len >= F_J)
+      return r >= F_NONE && btype_size(bt) == (len == F_J ? 8 : PTR_SIZE);
+    return scan || len > F_NONE ? r == len : r <= F_NONE;
+  case A_FLT:
+    return bt == (len == F_BIGL           ? VT_LDOUBLE
+                  : scan && len == F_NONE ? VT_FLOAT
+                                          : VT_DOUBLE);
+  case A_PTR:
+    return bt == VT_PTR;
+  }
+  if (bt != VT_PTR)
+    return 0;
+  t = pointed_type(t);
+  bt = t->t & VT_BTYPE;
+  if (cls == A_PSTR) {
+    if (bt != VT_PTR)
+      return 0;
+    t = pointed_type(t);
+    bt = t->t & VT_BTYPE;
+  }
+  return len == F_L ? is_integer_btype(bt) && btype_size(bt) == WCHAR_SIZE
+                    : bt == VT_BYTE;
+}
+
+static void fmt_want(char *buf, int size, int cls, int len, int scan) {
+  static const char *const ints[] = {"char",   "short",     "int",
+                                     "long",   "long long", "intmax_t",
+                                     "size_t", "ptrdiff_t", "long long"};
+  const char *s = cls <= A_UINT   ? ints[len]
+                  : cls == A_FLT  ? (len == F_BIGL           ? "long double"
+                                     : scan && len == F_NONE ? "float"
+                                                             : "double")
+                  : cls == A_PTR  ? "void *"
+                  : cls == A_PSTR ? (len == F_L ? "wchar_t **" : "char **")
+                                  : (len == F_L ? "wchar_t *" : "char *");
+  snprintf(buf, size, "%s%s%s", cls == A_UINT && len <= F_LL ? "unsigned " : "",
+           s,
+           !scan || cls > A_PTR ? ""
+           : cls == A_PTR       ? "*"
+                                : " *");
+}
+
+static int fmt_take(SValue **arg, SValue *args, SValue *end, const char *d,
+                    const char *p, int cls, int len, int scan) {
+  char want[40], have[256];
+  CType type;
+
+  if (!*arg)
+    return 1;
+  if (*arg >= end) {
+    brim_warning_c(warn_format)("too few arguments for format '%.*s'",
+                                (int)(p - d), d);
+    return 0;
+  }
+  if (!fmt_ok(&(*arg)->type, cls, len, scan)) {
+    fmt_want(want, sizeof want, cls, len, scan);
+    type = (*arg)->type;
+    type.t &= ~VT_STORAGE;
+    type_to_str(have, sizeof have, &type, NULL);
+    brim_warning_c(warn_format)(
+        "format '%.*s' expects '%s', but argument %d has type '%s'",
+        (int)(p - d), d, want, (int)(*arg - args) + 1, have);
+    return 0;
+  }
+  ++*arg;
+  return 1;
+}
+
+static void check_format(const char *s, SValue *args, int first, int nb,
+                         int scan) {
+  SValue *arg = first ? args + first - 1 : NULL, *end = args + nb;
+  const char *p = s, *d, *q;
+  int c, len, cls, width, alloc, skip_arg;
+
+  while (*p) {
+    if (*p++ != '%')
+      continue;
+    d = p - 1;
+    if (*p == '%') {
+      p++;
+      continue;
+    }
+    for (q = p; isnum(*q); q++)
+      ;
+    if (*q == '$' && q > p)
+      return;
+    width = alloc = skip_arg = 0;
+    if (scan) {
+      if (*p == '*')
+        skip_arg = 1, p++;
+      for (; isnum(*p); p++)
+        width = 1;
+      if (*p == 'm')
+        alloc = 1, p++;
+    } else {
+      while (*p && strchr("-+ #0'I", *p))
+        p++;
+      if (*p == '*') {
+        if (!fmt_take(&arg, args, end, d, ++p, A_INT, F_NONE, 0))
+          return;
+      } else
+        while (isnum(*p))
+          p++;
+      if (*p == '.') {
+        if (*++p == '*') {
+          if (!fmt_take(&arg, args, end, d, ++p, A_INT, F_NONE, 0))
+            return;
+        } else
+          while (isnum(*p))
+            p++;
+      }
+    }
+    len = fmt_length(&p);
+    if (!(c = *p++)) {
+      brim_warning_c(warn_format)(
+          "format '%s' ends in the middle of a conversion", d);
+      return;
+    }
+    switch (c) {
+    case 'd':
+    case 'i':
+    case 'n':
+      cls = A_INT;
+      break;
+    case 'o':
+    case 'u':
+    case 'x':
+    case 'X':
+    case 'b':
+    case 'B':
+      cls = A_UINT;
+      break;
+    case 'e':
+    case 'E':
+    case 'f':
+    case 'F':
+    case 'g':
+    case 'G':
+    case 'a':
+    case 'A':
+      cls = A_FLT;
+      break;
+    case 'p':
+      cls = A_PTR;
+      break;
+    case 'C':
+    case 'S':
+      if (len != F_NONE)
+        goto bad_length;
+      len = F_L;
+      cls = c == 'C' && !scan ? A_INT : A_STR;
+      break;
+    case 'c':
+      cls = scan ? A_STR : A_INT;
+      break;
+    case 's':
+      cls = A_STR;
+      break;
+    case '[':
+      if (scan) {
+        p += *p == '^';
+        p += *p == ']';
+        while (*p && *p != ']')
+          p++;
+        if (!*p) {
+          brim_warning_c(warn_format)("format has an unterminated '%%['");
+          return;
+        }
+        p++;
+        cls = A_STR;
+        break;
+      }
+    default:
+      if (c == 'm' && !scan)
+        continue;
+      brim_warning_c(warn_format)("unknown conversion '%c' in format '%.*s'", c,
+                                  (int)(p - d), d);
+      return;
+    }
+    if (cls > A_UINT &&
+        (cls == A_FLT ? len != F_NONE && len != F_L && len != F_BIGL
+                      : len != F_NONE && (len != F_L || cls == A_PTR))) {
+    bad_length:
+      brim_warning_c(warn_format)("invalid length modifier in format '%.*s'",
+                                  (int)(p - d), d);
+      return;
+    }
+    if (c == 'n' && !scan) {
+      brim_warning_c(warn_format)("'%%n' is not allowed in a format");
+      return;
+    }
+    if (scan && !width && !alloc && !skip_arg && (c == 's' || c == '[')) {
+      brim_warning_c(warn_format)(
+          "'%.*s' without a width can overflow its buffer",
+          c == '[' ? (int)(strchr(d, '[') - d) + 1 : (int)(p - d), d);
+      return;
+    }
+    if ((c == 'c' || c == 'C') && !scan)
+      len = F_NONE;
+    if (alloc)
+      cls = A_PSTR;
+    if (!skip_arg && !fmt_take(&arg, args, end, d, p, cls, len, scan))
+      return;
+  }
+  if (arg && arg < end)
+    brim_warning_c(warn_format)("too many arguments for format");
+}
+
+static void check_format_call(Sym *s, SValue *fn, SValue *args, int nb) {
+  struct FuncAttr f = s->f;
+  const char *fmt;
+  int t;
+
+  if (!f.func_format) {
+    if ((fn->r & (VT_VALMASK | VT_LVAL | VT_SYM)) != (VT_CONST | VT_SYM))
+      return;
+    t = fn->sym->v;
+    if (t < TOK_printf || t > TOK_vsscanf)
+      return;
+    f.func_format = fmt_funcs[t - TOK_printf][0];
+    f.func_fmtarg = fmt_funcs[t - TOK_printf][1];
+    f.func_fmtfirst = fmt_funcs[t - TOK_printf][2];
+  }
+  if (NODATA_WANTED || f.func_fmtarg > nb)
+    return;
+  fmt = fmt_literal(&args[f.func_fmtarg - 1]);
+  if (fmt)
+    check_format(fmt, args, f.func_fmtfirst, nb, f.func_format == 2);
+  else if (f.func_fmtfirst && nb == f.func_fmtarg &&
+           ((args[nb - 1].r & VT_LVAL) ||
+            (args[nb - 1].r & VT_VALMASK) >= VT_CONST))
+    brim_warning_c(warn_format)(
+        "format not a string literal and no format arguments");
+}
+
 static void gfunc_param_typed(Sym *func, Sym *arg) {
   int func_type;
   CType type;
@@ -6659,6 +7038,8 @@ tok_next:
       }
 
       next();
+      n = ret_nregs == 0;
+      check_format_call(s, vtop - nb_args, vtop - nb_args + 1 + n, nb_args - n);
       vcheck_cmp(); /* the generators don't like VT_CMP on vtop */
       gfunc_call(nb_args);
 
@@ -7842,8 +8223,7 @@ again:
       gexpr();
       if (b) {
         gen_assign_cast(&func_vt);
-        if ((func_vt.t & VT_BTYPE) == VT_PTR &&
-            (vtop->r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL)
+        if (points_local(vtop))
           brim_error("function returns address of local variable");
       } else {
         if (vtop->type.t != VT_VOID)
@@ -9274,11 +9654,13 @@ static void sym_push_params(Sym *ref) {
 /* parse a function defined by symbol 'sym' and generate its code in
    'cur_text_section' */
 static void gen_function(Sym *sym) {
-  struct scope f = {0};
+  static struct scope f;
   Sym *s;
 
+  memset(&f, 0, sizeof f);
   cur_scope = root_scope = &f;
   nocode_wanted = 0;
+  slice_local = 0;
 
   ind = cur_text_section->data_offset;
   if (sym->a.aligned) {

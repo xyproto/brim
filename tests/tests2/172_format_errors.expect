@@ -1,0 +1,61 @@
+[test_int_for_long]
+172_format_errors.c:8: error: format '%d' expects 'int', but argument 2 has type 'long'
+
+[test_int_for_string]
+172_format_errors.c:11: error: format '%s' expects 'char *', but argument 2 has type 'int'
+
+[test_slice_for_string]
+172_format_errors.c:14: error: format '%s' expects 'char *', but argument 2 has type 'int[:]'
+
+[test_unsigned_for_long_long]
+172_format_errors.c:17: error: format '%u' expects 'unsigned int', but argument 2 has type 'unsigned long long'
+
+[test_too_few]
+172_format_errors.c:20: error: too few arguments for format '%d'
+
+[test_too_many]
+172_format_errors.c:23: error: too many arguments for format
+
+[test_percent_n]
+172_format_errors.c:26: error: '%n' is not allowed in a format
+
+[test_not_literal]
+172_format_errors.c:29: error: format not a string literal and no format arguments
+
+[test_not_literal_array]
+172_format_errors.c:33: error: format not a string literal and no format arguments
+
+[test_unknown]
+172_format_errors.c:36: error: unknown conversion 'k' in format '%k'
+
+[test_trailing]
+172_format_errors.c:39: error: format '%' ends in the middle of a conversion
+
+[test_star_width]
+172_format_errors.c:42: error: format '%*' expects 'int', but argument 2 has type 'long'
+
+[test_scanf_unbounded]
+172_format_errors.c:45: error: '%s' without a width can overflow its buffer
+
+[test_scanf_set_unbounded]
+172_format_errors.c:48: error: '%[' without a width can overflow its buffer
+
+[test_scanf_not_pointer]
+172_format_errors.c:51: error: format '%d' expects 'int *', but argument 2 has type 'int'
+
+[test_scanf_float]
+172_format_errors.c:54: error: format '%f' expects 'float *', but argument 2 has type 'double *'
+
+[test_scanf_short]
+172_format_errors.c:57: error: format '%hd' expects 'short *', but argument 2 has type 'int *'
+
+[test_attribute]
+172_format_errors.c:60: error: format '%s' expects 'char *', but argument 3 has type 'int'
+
+[test_long_double]
+172_format_errors.c:63: error: format '%Lf' expects 'long double', but argument 2 has type 'double'
+
+[test_downgrade]
+172_format_errors.c:67: warning: format '%d' expects 'int', but argument 2 has type 'long'
+
+[test_valid]

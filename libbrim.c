@@ -836,6 +836,8 @@ LIBBRIMAPI BRIMState *brim_new(void) {
   s->warn_incompatible_pointer_types = WARN_ON | WARN_ERR;
   s->warn_return_mismatch = WARN_ON | WARN_ERR;
   s->warn_return_type = WARN_ON | WARN_ERR;
+  s->warn_format = WARN_ON | WARN_ERR;
+  s->warn_dangling_pointer = WARN_ON | WARN_ERR;
   s->warn_implicit_int = WARN_ON | WARN_ERR;
   s->ms_extensions = 1;
   s->unwind_tables = 1;
@@ -1653,6 +1655,8 @@ static const FlagDef options_W[] = {
      "incompatible-pointer-types"},
     {offsetof(BRIMState, warn_return_mismatch), 0, "return-mismatch"},
     {offsetof(BRIMState, warn_return_type), 0, "return-type"},
+    {offsetof(BRIMState, warn_format), 0, "format"},
+    {offsetof(BRIMState, warn_dangling_pointer), 0, "dangling-pointer"},
     {offsetof(BRIMState, warn_implicit_int), 0, "implicit-int"},
     {0, 0, NULL}};
 

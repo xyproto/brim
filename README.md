@@ -65,6 +65,7 @@ int main(void)
     // speeds[lives] = 0; with LIVES=5: panic: index 5 out of bounds for length 5
     // speeds[2:9];       error: slice end 9 is past the length 5
     // undeclared();      error: implicit declaration of function 'undeclared'
+    // printf("%s", lives); error: format '%s' expects 'char *', but argument 2 has type 'int'
     // defer { return; }  error: 'return' inside 'defer'
     return EXIT_SUCCESS;                             // build with -fno-safe to drop run-time checks
 }

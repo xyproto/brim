@@ -123,8 +123,19 @@ endif
 169_type_errors.test : FLAGS += -dt
 169_type_errors.test : GEN = $(GEN-BRIM)
 170_foreach.test : GEN = $(GEN-BRIM)
+27_sizeof.test : FLAGS += -Wno-format
+28_strings.test : FLAGS += -Wno-format
+35_sizeof.test : FLAGS += -Wno-format
+60_errors_and_warnings.test : FLAGS += -Wno-format
+90_struct-init.test : FLAGS += -Wno-format
+95_bitfields.test : FLAGS += -Wno-format
+95_bitfields_ms.test : FLAGS += -Wno-format
+96_nodata_wanted.test : FLAGS += -Wno-format
+144_tls.test : FLAGS += -Wno-format
 171_foreach_errors.test : FLAGS += -dt
 171_foreach_errors.test : GEN = $(GEN-BRIM)
+172_format_errors.test : FLAGS += -dt
+172_format_errors.test : GEN = $(GEN-BRIM)
 156_typeof_unqual.test : FLAGS += -Wall -Werror
 156_typeof_unqual.test : GEN = $(GEN-BRIM)
 

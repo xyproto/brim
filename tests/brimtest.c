@@ -3,6 +3,10 @@
  */
 #include "config.h"
 
+#ifdef __BRIM__
+#pragma comment(option, "-Wno-format")
+#endif
+
 /* identify the configured reference compiler in use */
 #define CC_gcc 1
 #define CC_clang 2
@@ -4419,7 +4423,8 @@ void whitespace_test(void)
     char *str;
     int brim_test = 1;
 
-#if 1
+
+#if 1
     pri\
 ntf("whitspace:\n");
 #endif
@@ -4442,7 +4447,8 @@ ntf("min=%d\n", 4);
 ";
     printf("len1=%d str[0]=%d\n", strlen(str), str[0]);
 #endif
-    printf("len1=%d\n", strlen("a
+    printf("len1=%d\n", strlen("
+a
 "));
 #else
     printf("len1=1\nlen1=1 str[0]=10\nlen1=3\n");

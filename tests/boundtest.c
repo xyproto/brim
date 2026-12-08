@@ -1,3 +1,6 @@
+#ifdef __BRIM__
+#pragma comment(option, "-Wno-format")
+#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
