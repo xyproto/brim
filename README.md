@@ -186,5 +186,5 @@ Brim adds four keywords that existing C code may already use. Each one is only s
 
 ### General info
 
-* Version: 1.0.0
+* Version: 1.0.1
 * License: LGPL-2.1-or-later
