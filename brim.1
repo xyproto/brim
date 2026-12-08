@@ -1,0 +1,350 @@
+.TH BRIM 1 "" "1.0.0" "Brim"
+.SH NAME
+brim \- a memory safer C compiler
+.SH SYNOPSIS
+.B brim
+[\fIoptions\fR] [\fB\-o\fR \fIoutfile\fR] [\fB\-c\fR] \fIinfile\fR...
+.br
+.B brim
+[\fIoptions\fR] \fB\-run\fR \fIinfile\fR [\fIarguments\fR...]
+.br
+.B brim \-ar
+[\fBcrstvx\fR] \fIlib\fR [\fIfiles\fR...]
+.SH DESCRIPTION
+.B brim
+compiles, links and runs Brim programs.
+Brim is C with memory safety checks, slices, \fBdefer\fR, \fBorelse\fR
+and a for\-each loop, see
+.I CHANGES\-FROM\-C.md.
+It is based on the Tiny C Compiler and needs no external assembler or linker.
+.PP
+Source files ending in \fI.b\fR or \fI.c\fR are compiled as Brim,
+\fI.S\fR is preprocessed and assembled, \fI.s\fR is assembled,
+and other files are linked as objects, archives or shared libraries.
+With \fB\-\fR the source is read from standard input.
+.PP
+A source file can be run as a script by starting it with
+.PP
+.RS
+.nf
+#!/usr/bin/brim \-run
+.fi
+.RE
+.PP
+Options are much like those of
+.BR gcc (1).
+.SH SAFETY
+Array, VLA and slice indexes are checked at compile time when possible
+and at run time otherwise. Slice bounds and \fBsize_t\fR size calculations
+with \fBsizeof\fR are checked as well. A failed run\-time check prints
+\fIfile\fR:\fIline\fR: \fBpanic:\fR and a message to standard error,
+after flushing standard output, and aborts.
+Local variables without an initializer start out zeroed.
+.TP
+.B \-fno\-safe
+Turn off run\-time checks and zeroing of locals.
+.PP
+Several mistakes that C compilers only warn about are errors.
+Each can be made a warning with \fB\-Wno\-error=\fR\fIname\fR,
+or turned off with \fB\-Wno\-\fR\fIname\fR:
+.TP
+.B int\-conversion
+pointer/integer conversion without a cast
+.TP
+.B incompatible\-pointer\-types
+assignment between unrelated pointer types
+.TP
+.B return\-mismatch
+\fBreturn\fR without a value in a non\-void function, or with one in a void function
+.TP
+.B return\-type
+control reaches the end of a non\-void function
+.TP
+.B implicit\-int
+a declaration without a type
+.TP
+.B format
+printf and scanf format strings that do not match their arguments,
+\fB%n\fR in printf, \fB%s\fR without a width in scanf,
+and a non\-literal format with no arguments
+.TP
+.B dangling\-pointer
+storing the address of a local variable in a global, outside of \fBmain\fR
+.PP
+Calling an undeclared function and returning the address of a local
+variable are always errors.
+.SH OPTIONS
+.SS General options
+.TP
+.B \-c
+Compile or assemble to an object file.
+.TP
+.BI \-o " outfile"
+Write the executable, object file or library to \fIoutfile\fR.
+.TP
+.BI \-run " infile " "\fR[\fIarguments\fR...]"
+Compile \fIinfile\fR and run it with \fIarguments\fR.
+More options for brim may be given in the same argument,
+as in \fB"\-run \-lSDL3"\fR, which is useful in a script header.
+.TP
+.BI \-rstdin " file"
+With \fB\-run\fR, read standard input from \fIfile\fR.
+.TP
+.BI \-f flag
+Set a flag, or reset it with \fB\-fno\-\fR\fIflag\fR, see \fBFLAGS\fR.
+.TP
+.BI \-W warning
+Set a warning, or reset it with \fB\-Wno\-\fR\fIwarning\fR, see \fBWARNINGS\fR.
+.TP
+.B \-w
+Disable all warnings. Warnings that are errors stay errors.
+.TP
+.BR \-v ", " \-\-version
+Show the version.
+.TP
+.B \-vv
+Show the search paths, or with input files, the loaded files.
+\fB\-vvv\fR also shows the paths that were tried.
+.TP
+.BR \-h ", " \-hh
+Show a short help, or a longer one.
+.TP
+.B \-bench
+Show compilation statistics.
+.TP
+.B \-dumpversion
+Print the version.
+.TP
+.B \-dumpmachine
+Print the target triplet.
+.TP
+.B \-print\-search\-dirs
+Print the installation directory and the library and include search paths.
+.TP
+.BI @ listfile
+Read more arguments from \fIlistfile\fR.
+.SS Preprocessor options
+.TP
+.BI \-I dir
+Add \fIdir\fR to the include path.
+.TP
+.BI \-isystem " dir"
+Add \fIdir\fR to the system include path.
+.TP
+.B \-nostdinc
+Do not search the standard system include paths.
+.TP
+.BI \-include " file"
+Include \fIfile\fR above each input file.
+.TP
+.BI \-D sym\fR[=\fIval\fR]
+Define \fIsym\fR as \fIval\fR, or as 1.
+.TP
+.BI \-U sym
+Undefine \fIsym\fR.
+.TP
+.B \-E
+Preprocess only, to standard output or the file given with \fB\-o\fR.
+.TP
+.BR \-P ", " \-P1
+With \fB\-E\fR, output no or alternative \fB#line\fR directives.
+.TP
+.BR \-dD ", " \-dM
+With \fB\-E\fR, output the \fB#define\fR directives.
+.TP
+.B \-dt
+With \fB\-run\fR or \fB\-E\fR, run or output the file once for each
+\fBtest_\fR... macro it tests.
+.TP
+.B \-pthread
+Define \fB_REENTRANT\fR and link with \fB\-lpthread\fR.
+.TP
+.BI \-O n
+Define \fB__OPTIMIZE__\fR when \fIn\fR is above 0.
+.TP
+.BI \-std= version
+Define \fB__STDC_VERSION__\fR for \fBc11\fR, \fBgnu11\fR or older versions.
+.TP
+.BI \-Wp, \-opt
+Same as \fB\-\fR\fIopt\fR.
+.TP
+.BR \-M ", " \-MM ", " \-MD ", " \-MMD
+Output make dependencies only, or as a \fI.d\fR file next to the output.
+The double \fBM\fR forms leave out system headers.
+.TP
+.BI \-MF " file"
+Write the dependencies to \fIfile\fR.
+.TP
+.B \-MP
+Add a phony target for each dependency.
+.SS Linker options
+.TP
+.BI \-L dir
+Add \fIdir\fR to the library path.
+.TP
+.BI \-l lib
+Link with the shared or static library \fIlib\fR.
+.TP
+.BI \-B dir
+Set the directory with brim's own headers and libraries.
+.TP
+.B \-nostdlib
+Do not link with the C runtime, libc and \fBlibbrim1.a\fR.
+.TP
+.B \-static
+Link statically.
+.TP
+.B \-shared
+Create a shared library.
+.TP
+.BI \-soname " name"
+Set the shared library name used at run time.
+.TP
+.B \-rdynamic
+Export all global symbols to the dynamic linker.
+.TP
+.B \-r
+Combine the input files into one relocatable object file.
+.TP
+.BI \-x c\fR|\fBa\fR|\fBb\fR|\fBn
+Treat the next input files as C, assembly, binary or by their extension.
+.TP
+.BI \-Wl, option\fR[=\fIvalue\fR]
+Pass a linker option:
+.RS
+.TP
+.B \-nostdlib
+do not search the standard library paths
+.TP
+.BR \-whole\-archive ", " \-no\-whole\-archive
+load archives fully or as needed
+.TP
+.BR \-export\-all\-symbols ", " \-export\-dynamic
+same as \fB\-rdynamic\fR
+.TP
+.BR \-image\-base= ", " \-Ttext=
+set the base address of the executable
+.TP
+.B \-section\-alignment=
+set the section alignment in the executable
+.TP
+.B \-rpath=
+set the shared library search path
+.TP
+.B \-enable\-new\-dtags
+use DT_RUNPATH instead of DT_RPATH
+.TP
+.B \-soname=
+set DT_SONAME
+.TP
+.BR \-I path ", " \-dynamic\-linker= path
+set the ELF interpreter
+.TP
+.B \-Bsymbolic
+set DT_SYMBOLIC
+.TP
+.BR \-oformat= elf32/64\-*\fR|\fBbinary
+set the output format
+.PP
+\fB\-init=\fR, \fB\-fini=\fR, \fB\-Map=\fR, \fB\-as\-needed\fR, \fB\-O\fR
+and \fB\-z=\fR are ignored.
+.RE
+.SS Debugging options
+.TP
+.B \-g
+Generate stab debug information.
+.TP
+.BR \-gdwarf [\-\fIx\fR]
+Generate DWARF debug information, of version \fIx\fR.
+.TP
+.B \-b
+Check pointers and memory allocations at run time, with \fB\-g\fR.
+.TP
+.BR \-bt [\fIN\fR]
+Print up to \fIN\fR callers in stack traces.
+.SS Target options
+.TP
+.B \-mms\-bitfields
+Use the MSVC bitfield layout.
+.TP
+.B \-mno\-sse
+Do not use SSE registers for floating point on x86_64.
+.TP
+.BI \-mfloat\-abi= abi
+Select \fBsoftfp\fR or \fBhard\fR on ARM.
+.TP
+.BR \-m32 ", " \-m64
+Run the i386 or x86_64 cross compiler.
+.PP
+\fB\-arch\fR, \fB\-C\fR, \fB\-\-param\fR, \fB\-pedantic\fR, \fB\-pipe\fR,
+\fB\-s\fR and \fB\-traditional\fR are ignored.
+.SH FLAGS
+.TP
+.B safe
+Run\-time checks and zeroed locals. On by default.
+.TP
+.BR unsigned\-char ", " signed\-char
+Make \fBchar\fR unsigned or signed.
+.TP
+.B common
+Put uninitialized globals in common symbols instead of bss.
+.TP
+.B leading\-underscore
+Add a leading underscore to C symbols.
+.TP
+.B ms\-extensions
+Allow anonymous named structs in structs.
+.TP
+.B dollars\-in\-identifiers
+Allow \fB$\fR in identifiers.
+.TP
+.B reverse\-funcargs
+Evaluate function arguments right to left.
+.TP
+.B gnu89\-inline
+Make \fBextern inline\fR like \fBstatic inline\fR.
+.TP
+.B asynchronous\-unwind\-tables
+Create an eh_frame section. On by default.
+.TP
+.B test\-coverage
+Write a \fI.tcov\fR coverage file when the program runs.
+.SH WARNINGS
+The warnings marked as errors in \fBSAFETY\fR are on and errors by default.
+.TP
+.B all
+Turn on \fBdiscarded\-qualifiers\fR.
+.TP
+.BR error [=\fIwarning\fR]
+Make all warnings, or one, errors.
+.TP
+.B discarded\-qualifiers
+Warn when \fBconst\fR is dropped.
+.TP
+.B write\-strings
+Make string literals \fBconst\fR.
+.TP
+.B unsupported
+Warn about ignored options, attributes and pragmas.
+.SH ENVIRONMENT
+.TP
+.BR CPATH ", " C_INCLUDE_PATH
+Colon separated include directories, searched after those given with \fB\-I\fR.
+.TP
+.B LIBRARY_PATH
+Colon separated library directories, searched after those given with \fB\-L\fR.
+.SH EXAMPLES
+.TP
+.B brim \-o game game.b \-lSDL3
+Compile and link a program.
+.TP
+.B brim \-lSDL3 \-run game.b
+Compile and run it without writing an executable.
+.TP
+.B brim \-c a.b && brim \-o app a.o b.b
+Compile to an object file, then link it with another source.
+.SH SEE ALSO
+.BR gcc (1),
+.BR cpp (1)
+.SH AUTHORS
+Brim is based on the Tiny C Compiler by Fabrice Bellard and others.
