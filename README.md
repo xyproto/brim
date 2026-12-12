@@ -4,9 +4,9 @@ This is a fork of the Tiny C compiler (`tcc`) + some syntax improvements + some 
 
 The Tiny C compiler is written by Fabrice Bellard. He also has several other excellent projects.
 
-"The Brim programming languages" is just a dialect of C.
+"The Brim programming language" is just C99 (ANSI C + most of C99) + some GNUC extensions including inline Assembly + some Brim-specific additions.
 
-Brim is a dialect of C (ANSI C + most of C99 + some GNUC extensions including inline Assembly + some Brim-specific additions).
+Brim is a dialect of C.
 
 The intended use is to distribute the compiler together with the Tiny Hat Linux distro to be used for game and graphics programming.
 
