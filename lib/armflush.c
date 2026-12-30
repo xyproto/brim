@@ -51,7 +51,7 @@ void __clear_cache(void *beginning, void *end) {
 }
 
 /* ------------------------------------------------------------- */
-#elif defined __aarch64__
+#elif defined __aarch64__ && defined __TINYC__
 void __clear_cache(void *beg, void *end) { __arm64_clear_cache(beg, end); }
 
 /* ------------------------------------------------------------- */
